@@ -88,6 +88,20 @@ struct GeneralPane: View {
                     }
                 }
             }
+            Section {
+                Toggle(isOn: Binding(
+                    get: { model.automaticUpdateChecks },
+                    set: { model.setAutomaticUpdateChecks($0) }
+                )) {
+                    Text("Check for updates automatically")
+                    Text("Asks GitHub for a newer version once a day. Nothing you copy is ever sent.")
+                }
+                HStack {
+                    Spacer()
+                    Button("Check for Updates…") { model.checkForUpdates() }
+                        .disabled(!model.canCheckForUpdates)
+                }
+            }
         }
         .formStyle(.grouped)
     }

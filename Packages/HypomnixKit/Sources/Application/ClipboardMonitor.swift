@@ -27,7 +27,7 @@ public final class ClipboardMonitor {
     private var lastChangeCount: Int
     private var ownChangeCount: Int?
     private var pollTask: Task<Void, Never>?
-    private let logger = Logger(subsystem: "app.hypomnix", category: "capture")
+    private let logger = Logger(subsystem: "dev.yesidhernandez.Hypomnix", category: "capture")
 
     public init(
         pasteboard: any PasteboardPort,

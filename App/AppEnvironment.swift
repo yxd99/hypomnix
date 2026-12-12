@@ -23,10 +23,11 @@ final class AppEnvironment {
     @ObservationIgnored private let monitor: ClipboardMonitor
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var powerObserver: SystemPowerObserver?
-    @ObservationIgnored private let logger = Logger(subsystem: "app.hypomnix", category: "storage")
+    @ObservationIgnored private let logger = Logger(subsystem: "dev.yesidhernandez.Hypomnix", category: "storage")
     @ObservationIgnored private let preferencesStore = UserDefaultsPreferences()
     @ObservationIgnored private let pasteboard = SystemPasteboard()
     @ObservationIgnored private var wasFullOfKept = false
+    @ObservationIgnored private let updater = AppUpdater()
 
     init() {
         let repository: SQLiteKeptRepository?
@@ -51,7 +52,7 @@ final class AppEnvironment {
         )
         self.monitor = monitor
         history = HistoryViewModel(actions: AppActions(store: store, monitor: monitor), formatter: .live)
-        let settingsActions = AppSettingsActions(store: store)
+        let settingsActions = AppSettingsActions(store: store, updater: updater)
         settings = SettingsViewModel(
             preferences: preferences,
             launchAtLogin: SMAppService.mainApp.status == .enabled,
@@ -64,6 +65,7 @@ final class AppEnvironment {
         settingsActions.onApply = { [weak self] in self?.apply($0) }
         applyAppearance(preferences.appearance)
         refreshClipboardAccess()
+        refreshUpdates()
         powerObserver = SystemPowerObserver(suspend: { monitor.stop() }, resume: { monitor.start() })
 
         startTasks(preferences: preferences)
@@ -126,6 +128,10 @@ extension AppEnvironment {
         Task { await store.setCapacity(capacity) }
     }
 
+    func refreshUpdates() {
+        settings.refreshUpdates(automaticChecks: updater.automaticallyChecks, canCheck: updater.canCheck)
+    }
+
     func refreshClipboardAccess() {
         settings.clipboardAccess = switch pasteboard.access {
         case .alwaysAllow: .allowed
@@ -185,10 +191,12 @@ extension AppEnvironment {
 @MainActor
 final class AppSettingsActions: SettingsActions {
     private let store: HistoryStore
+    private let updater: AppUpdater
     var onApply: ((Preferences) -> Void)?
 
-    init(store: HistoryStore) {
+    init(store: HistoryStore, updater: AppUpdater) {
         self.store = store
+        self.updater = updater
     }
 
     func apply(_ preferences: Preferences) {
@@ -213,6 +221,14 @@ final class AppSettingsActions: SettingsActions {
 
     func deleteAllKept() async throws {
         try await store.deleteAllKept()
+    }
+
+    func setAutomaticUpdateChecks(_ enabled: Bool) {
+        updater.setAutomaticallyChecks(enabled)
+    }
+
+    func checkForUpdates() {
+        updater.checkForUpdates()
     }
 }
 

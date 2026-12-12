@@ -7,7 +7,7 @@ import Testing
 struct KeychainKeyStoreTests {
     @Test("The key is created once and read back identical")
     func createThenRead() throws {
-        let store = KeychainKeyStore(service: "app.hypomnix.tests.\(UUID().uuidString)")
+        let store = KeychainKeyStore(service: "dev.yesidhernandez.Hypomnix.tests.\(UUID().uuidString)")
         defer { store.deleteKey() }
 
         let first = try store.key()
@@ -19,7 +19,7 @@ struct KeychainKeyStoreTests {
 
     @Test("The key is never synchronized; device-only accessibility when data protection is available")
     func attributes() throws {
-        let store = KeychainKeyStore(service: "app.hypomnix.tests.\(UUID().uuidString)")
+        let store = KeychainKeyStore(service: "dev.yesidhernandez.Hypomnix.tests.\(UUID().uuidString)")
         defer { store.deleteKey() }
         let (_, backend) = try store.keyAndBackend()
 
@@ -33,7 +33,7 @@ struct KeychainKeyStoreTests {
 
     @Test("Unsigned test builds fall back to the login keychain")
     func fallback() throws {
-        let store = KeychainKeyStore(service: "app.hypomnix.tests.\(UUID().uuidString)")
+        let store = KeychainKeyStore(service: "dev.yesidhernandez.Hypomnix.tests.\(UUID().uuidString)")
         defer { store.deleteKey() }
         #expect(try store.keyAndBackend().1 == .login)
     }

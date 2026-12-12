@@ -1,0 +1,9 @@
+# Default gitleaks rules, plus one exception.
+[extend]
+useDefault = true
+
+[[allowlists]]
+# Sparkle EdDSA public key (project.yml SPARKLE_PUBLIC_ED_KEY). Public by design: it ships in
+# every app's Info.plist. Only this exact value is allowed; the private key is never committed.
+description = "Sparkle EdDSA public key"
+regexes = ['''^sjeVoaw1x/A9H42WMn7P/y5Y/sEoXew1s\+pkUPrpjbA=$''']

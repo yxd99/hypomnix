@@ -7,7 +7,7 @@ import Testing
 @MainActor
 @Suite("SystemPasteboard (private pasteboard)")
 struct SystemPasteboardTests {
-    let raw = NSPasteboard(name: NSPasteboard.Name("app.hypomnix.tests.\(UUID().uuidString)"))
+    let raw = NSPasteboard(name: NSPasteboard.Name("dev.yesidhernandez.Hypomnix.tests.\(UUID().uuidString)"))
 
     @Test("Written representations read back with the origin marker")
     func roundTrip() {

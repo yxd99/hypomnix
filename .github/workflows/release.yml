@@ -1,0 +1,152 @@
+name: Release
+
+# Pushing a tag such as v0.2.0 builds Hypomnix, signs the update for Sparkle and publishes a
+# GitHub release with the zipped app, its SHA-256 checksum, the appcast and the license.
+# Required and optional secrets are listed in docs/RELEASING.md.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      DERIVED: build/DerivedData
+      HAS_DEVELOPER_ID: ${{ secrets.DEVELOPER_ID_CERTIFICATE_P12 != '' }}
+      HAS_NOTARY: ${{ secrets.NOTARY_API_KEY_P8 != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Version from tag
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag must look like v1.2.3" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Tools
+        run: scripts/install-tools.sh "$RUNNER_TEMP/tools" xcodegen >> "$GITHUB_PATH"
+
+      - name: Import Developer ID certificate
+        if: env.HAS_DEVELOPER_ID == 'true'
+        env:
+          CERTIFICATE_P12: ${{ secrets.DEVELOPER_ID_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          trap 'rm -f "$RUNNER_TEMP/certificate.p12"' EXIT
+          echo "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain"
+          read -r -a existing <<< "$(security list-keychains -d user | tr -d '"' | tr '\n' ' ')"
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          rm "$RUNNER_TEMP/certificate.p12"
+          echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DEVELOPMENT_TEAM: ${{ secrets.DEVELOPMENT_TEAM }}
+        run: |
+          xcodegen generate
+          signing=()
+          if [[ "$HAS_DEVELOPER_ID" == "true" ]]; then
+            signing=(
+              CODE_SIGN_STYLE=Manual
+              CODE_SIGN_IDENTITY="Developer ID Application"
+              DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM"
+              CODE_SIGN_ENTITLEMENTS=Config/DeveloperID.entitlements
+              OTHER_CODE_SIGN_FLAGS="--timestamp --keychain $SIGNING_KEYCHAIN"
+            )
+          fi
+          xcodebuild -project Hypomnix.xcodeproj -scheme Hypomnix -configuration Release \
+            -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            "${signing[@]}" build
+          echo "APP=$DERIVED/Build/Products/Release/Hypomnix.app" >> "$GITHUB_ENV"
+
+      - name: Check the bundle
+        run: |
+          plist="$APP/Contents/Info.plist"
+          key=$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$plist" 2>/dev/null || true)
+          [[ -n "$key" ]] || { echo "SPARKLE_PUBLIC_ED_KEY is empty in project.yml: updates could not be verified" >&2; exit 1; }
+          [[ -f "$APP/Contents/Resources/LICENSE.md" ]] || { echo "LICENSE.md missing from the bundle" >&2; exit 1; }
+          grep -q "^Required Notice:" "$APP/Contents/Resources/LICENSE.md"
+          codesign --verify --deep --strict "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E "^(Identifier|Authority|TeamIdentifier|CodeDirectory)"
+
+      - name: Notarize
+        if: env.HAS_DEVELOPER_ID == 'true' && env.HAS_NOTARY == 'true'
+        env:
+          NOTARY_API_KEY_P8: ${{ secrets.NOTARY_API_KEY_P8 }}
+          NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+          NOTARY_API_ISSUER_ID: ${{ secrets.NOTARY_API_ISSUER_ID }}
+        run: |
+          key="$RUNNER_TEMP/notary.p8"
+          trap 'rm -f "$key"' EXIT
+          echo "$NOTARY_API_KEY_P8" | base64 --decode > "$key"
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --wait \
+            --key "$key" --key-id "$NOTARY_API_KEY_ID" --issuer "$NOTARY_API_ISSUER_ID"
+          xcrun stapler staple "$APP"
+          rm "$key"
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          zip="Hypomnix-$VERSION.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/$zip"
+          (cd dist && shasum -a 256 "$zip" > "$zip.sha256" && cat "$zip.sha256")
+          cp LICENSE.md dist/
+
+      - name: Appcast
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SPARKLE_PRIVATE_ED_KEY: ${{ secrets.SPARKLE_PRIVATE_ED_KEY }}
+        run: |
+          [[ -n "$SPARKLE_PRIVATE_ED_KEY" ]] || { echo "secret SPARKLE_PRIVATE_ED_KEY is missing" >&2; exit 1; }
+          mkdir -p "$RUNNER_TEMP/appcast"
+          cp "dist/Hypomnix-$VERSION.zip" "$RUNNER_TEMP/appcast/"
+          echo "$SPARKLE_PRIVATE_ED_KEY" | "$DERIVED/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" \
+            --ed-key-file - \
+            --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/" \
+            --link "https://github.com/${GITHUB_REPOSITORY}" \
+            "$RUNNER_TEMP/appcast"
+          grep -q 'sparkle:edSignature=' "$RUNNER_TEMP/appcast/appcast.xml"
+          cp "$RUNNER_TEMP/appcast/appcast.xml" dist/
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "Hypomnix $VERSION" --generate-notes --verify-tag \
+            "dist/Hypomnix-$VERSION.zip" "dist/Hypomnix-$VERSION.zip.sha256" dist/appcast.xml dist/LICENSE.md
+
+      - name: Clean up signing keychain
+        if: always() && env.SIGNING_KEYCHAIN != ''
+        run: security delete-keychain "$SIGNING_KEYCHAIN"

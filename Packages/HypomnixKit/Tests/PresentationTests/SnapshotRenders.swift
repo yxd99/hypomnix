@@ -113,6 +113,8 @@ private final class NoSettingsActions: SettingsActions {
     func requestNotificationPermission() async -> Bool { true }
     func clearTemporaries() async {}
     func deleteAllKept() async throws {}
+    func setAutomaticUpdateChecks(_: Bool) {}
+    func checkForUpdates() {}
 }
 
 @MainActor
