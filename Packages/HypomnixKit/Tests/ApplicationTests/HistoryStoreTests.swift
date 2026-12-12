@@ -73,7 +73,7 @@ struct HistoryStoreTests {
         let store = try makeStore(capacity: 1)
         try await store.capture(clip("kept"))
         let id = try #require(await store.items.first?.id)
-        try await store.keep(id, as: AccessionNumber(1))
+        try await store.keep(id)
 
         let outcome = try await store.capture(clip("new"))
 
@@ -88,7 +88,7 @@ struct HistoryStoreTests {
         try await store.capture(clip("b"))
         try await store.capture(clip("c"))
         let items = await store.items
-        try await store.keep(items[0].id, as: AccessionNumber(1))
+        try await store.keep(items[0].id)
         try await store.remove(items[1].id)
 
         await store.clearTemporaries()

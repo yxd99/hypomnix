@@ -15,9 +15,16 @@ public actor HistoryStore {
     private var payloads: [UUID: CapturedClip] = [:]
     private var subscribers: [UUID: AsyncStream<HistorySnapshot>.Continuation] = [:]
     private let now: @Sendable () -> Date
+    private let repository: (any KeptRepository)?
+    private var highestAccession = 0
 
-    public init(capacity: HistoryCapacity = .default, now: @escaping @Sendable () -> Date = { Date() }) {
+    public init(
+        capacity: HistoryCapacity = .default,
+        repository: (any KeptRepository)? = nil,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         history = History(capacity: capacity)
+        self.repository = repository
         self.now = now
     }
 
@@ -46,18 +53,90 @@ public actor HistoryStore {
         return outcome
     }
 
-    public func keep(_ id: UUID, as number: AccessionNumber) throws(HistoryError) {
-        try history.keep(id, as: number)
+    /// Loads kept items from disk. Call once at launch, before capture starts.
+    @discardableResult
+    public func restore() async throws(StoreError) -> RestoreSummary {
+        guard let repository else { return RestoreSummary(restored: 0, unreadable: 0) }
+        let snapshot: KeptSnapshot
+        do {
+            snapshot = try await repository.loadAll()
+        } catch {
+            throw .storageFailed
+        }
+        highestAccession = max(highestAccession, snapshot.highestAccession)
+        var restored = 0
+        for record in snapshot.records.sorted(by: { $0.item.capturedAt < $1.item.capturedAt }) {
+            if case .added = history.insert(record.item) {
+                payloads[record.item.id] = record.clip
+                restored += 1
+            }
+        }
         publish()
+        return RestoreSummary(restored: restored, unreadable: snapshot.unreadableCount)
     }
 
-    public func release(_ id: UUID) throws(HistoryError) {
-        try history.release(id)
+    /// Marks an item as kept, assigns the next accession number and stores it encrypted.
+    /// If the write fails the item stays temporary.
+    @discardableResult
+    public func keep(_ id: UUID) async throws(StoreError) -> AccessionNumber {
+        let number = AccessionNumber(highestAccession + 1)
+        do {
+            try history.keep(id, as: number)
+        } catch {
+            throw .history(error)
+        }
+        // Reserved before any suspension point, so concurrent keeps never share a number.
+        highestAccession = number.value
         publish()
+        guard let repository else { return number }
+        guard let item = history.items.first(where: { $0.id == id }), let clip = payloads[id] else {
+            throw .history(.notFound)
+        }
+        do {
+            try await repository.save(KeptRecord(item: item, clip: clip, keptAt: now()))
+        } catch {
+            try? history.release(id)
+            publish()
+            throw .storageFailed
+        }
+        return number
     }
 
-    public func remove(_ id: UUID) throws(HistoryError) {
-        try history.remove(id)
+    /// Makes a kept item temporary again and deletes it from disk.
+    public func release(_ id: UUID) async throws(StoreError) {
+        guard let item = history.items.first(where: { $0.id == id }) else { throw .history(.notFound) }
+        guard case let .kept(number) = item.retention else { throw .history(.notKept) }
+        do {
+            try history.release(id)
+        } catch {
+            throw .history(error)
+        }
+        publish()
+        guard let repository else { return }
+        do {
+            try await repository.delete(id)
+        } catch {
+            try? history.keep(id, as: number)
+            publish()
+            throw .storageFailed
+        }
+    }
+
+    /// Removes an item; a kept item is deleted from disk first.
+    public func remove(_ id: UUID) async throws(StoreError) {
+        guard let item = history.items.first(where: { $0.id == id }) else { throw .history(.notFound) }
+        if item.isKept, let repository {
+            do {
+                try await repository.delete(id)
+            } catch {
+                throw .storageFailed
+            }
+        }
+        do {
+            try history.remove(id)
+        } catch {
+            throw .history(error)
+        }
         release([id])
         publish()
     }
