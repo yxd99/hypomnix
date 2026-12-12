@@ -1,0 +1,51 @@
+name: Hypomnix
+options:
+  bundleIdPrefix: app.hypomnix
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: YES
+    ENABLE_APP_SANDBOX: NO
+    DEAD_CODE_STRIPPING: YES
+packages:
+  HypomnixKit:
+    path: Packages/HypomnixKit
+targets:
+  Hypomnix:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: HypomnixKit
+        product: Domain
+      - package: HypomnixKit
+        product: Application
+      - package: HypomnixKit
+        product: Infrastructure
+      - package: HypomnixKit
+        product: Presentation
+    info:
+      path: App/Info.plist
+      properties:
+        LSUIElement: true
+        CFBundleDisplayName: Hypomnix
+        LSApplicationCategoryType: public.app-category.productivity
+        NSHumanReadableCopyright: ""
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.hypomnix.Hypomnix
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+schemes:
+  Hypomnix:
+    build:
+      targets:
+        Hypomnix: all
+    test:
+      gatherCoverageData: true
