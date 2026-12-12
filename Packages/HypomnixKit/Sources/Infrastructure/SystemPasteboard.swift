@@ -32,18 +32,29 @@ public final class SystemPasteboard: PasteboardPort {
     }
 
     public func readSnapshot() -> PasteboardSnapshot {
-        let items = (pasteboard.pasteboardItems ?? []).map { item in
+        let items = (pasteboard.pasteboardItems ?? []).enumerated().map { index, item in
             let present = Set(item.types.map(\.rawValue))
             var data: [String: Data] = [:]
             for type in PasteboardType.markers where present.contains(type) {
                 data[type] = Data()
             }
-            for type in PasteboardType.readable where present.contains(type) {
+            for type in Self.typesToRead(present: present, isFirstItem: index == 0) {
                 data[type] = item.data(forType: NSPasteboard.PasteboardType(type))
             }
             return PasteboardItemSnapshot(data)
         }
         return PasteboardSnapshot(changeCount: pasteboard.changeCount, items: items)
+    }
+
+    /// Reads only what `ClipExtractor` uses, because `NSPasteboard` cannot report a size without
+    /// copying the data: file references from every item; from the first item, its text or else
+    /// its first image representation.
+    static func typesToRead(present: Set<String>, isFirstItem: Bool) -> [String] {
+        if present.contains(PasteboardType.fileURL) { return [PasteboardType.fileURL] }
+        guard isFirstItem else { return [] }
+        let text = [PasteboardType.rtf, PasteboardType.html, PasteboardType.plainText].filter(present.contains)
+        if !text.isEmpty { return text }
+        return PasteboardType.images.first(where: present.contains).map { [$0] } ?? []
     }
 
     public func write(_ representations: [String: Data]) -> Int {

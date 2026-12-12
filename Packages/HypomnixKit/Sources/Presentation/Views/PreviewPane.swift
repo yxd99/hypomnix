@@ -129,9 +129,14 @@ struct PreviewPane: View {
         return "\(info.width) × \(info.height) · \(bytes)"
     }
 
+    /// Largest image the preview decodes, in pixels. Read from the header first, so a small file
+    /// that claims huge dimensions is never expanded in memory.
+    nonisolated static let maxPreviewPixels = 50_000_000
+
     /// Downsampled once to at most 520 px; the original stays untouched for copying.
-    static func thumbnail(_ clip: CapturedClip) -> NSImage? {
-        guard let data = clip.representations.values.first,
+    nonisolated static func thumbnail(_ clip: CapturedClip) -> NSImage? {
+        guard let info = imageInfo(clip), info.width * info.height <= maxPreviewPixels,
+              let data = clip.representations.values.first,
               let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -142,7 +147,7 @@ struct PreviewPane: View {
         return NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
     }
 
-    static func imageInfo(_ clip: CapturedClip) -> ImageInfo? {
+    nonisolated static func imageInfo(_ clip: CapturedClip) -> ImageInfo? {
         guard clip.kind == .image, let (type, data) = clip.representations.first,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],

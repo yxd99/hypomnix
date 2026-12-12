@@ -11,7 +11,11 @@ public struct HistorySnapshot: Sendable, Equatable {
 /// Owns the history and the content of each entry. Everything lives in memory only:
 /// payloads are dropped as soon as their entry leaves the history.
 public actor HistoryStore {
+    /// Memory ceiling for the content of temporary items. Over it, the oldest temporaries go first.
+    public static let defaultTemporaryByteBudget = 64 * 1024 * 1024
+
     private var history: History
+    private let temporaryByteBudget: Int
     private var payloads: [UUID: CapturedClip] = [:]
     private var subscribers: [UUID: AsyncStream<HistorySnapshot>.Continuation] = [:]
     private let now: @Sendable () -> Date
@@ -24,9 +28,11 @@ public actor HistoryStore {
     public init(
         capacity: HistoryCapacity = .default,
         repository: (any KeptRepository)? = nil,
+        temporaryByteBudget: Int = HistoryStore.defaultTemporaryByteBudget,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         history = History(capacity: capacity)
+        self.temporaryByteBudget = temporaryByteBudget
         self.repository = repository
         isRestored = repository == nil
         self.now = now
@@ -34,6 +40,13 @@ public actor HistoryStore {
 
     public var items: [ClipItem] { history.items }
     public var payloadCount: Int { payloads.count }
+    /// Bytes held in memory for temporary items (kept items are not counted: they are never dropped).
+    public var temporaryByteCount: Int {
+        history.items.reduce(0) { total, item in
+            item.isKept ? total : total + (payloads[item.id]?.byteCount ?? 0)
+        }
+    }
+
     public var snapshot: HistorySnapshot {
         HistorySnapshot(items: history.items, capacity: history.capacity, isFullOfKept: history.isFullOfKept)
     }
@@ -50,6 +63,7 @@ public actor HistoryStore {
         case let .added(evicted):
             payloads[item.id] = clip
             release(evicted)
+            release(enforceTemporaryByteBudget(sparing: item.id))
         case .promotedExisting, .rejected:
             break
         }
@@ -209,6 +223,20 @@ public actor HistoryStore {
 
     private func unsubscribe(_ id: UUID) {
         subscribers[id] = nil
+    }
+
+    /// Drops the oldest temporaries until their content fits the budget. The item being captured is
+    /// spared, so the current copy is always available even when it alone exceeds the budget.
+    private func enforceTemporaryByteBudget(sparing newest: UUID) -> [UUID] {
+        var total = temporaryByteCount
+        var dropped: [UUID] = []
+        for item in history.items.reversed() where total > temporaryByteBudget {
+            guard !item.isKept, item.id != newest, !inFlight.contains(item.id) else { continue }
+            try? history.remove(item.id)
+            total -= payloads[item.id]?.byteCount ?? 0
+            dropped.append(item.id)
+        }
+        return dropped
     }
 
     private func release(_ ids: [UUID]) {
