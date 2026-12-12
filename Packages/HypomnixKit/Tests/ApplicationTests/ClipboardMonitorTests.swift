@@ -77,6 +77,7 @@ struct ClipboardMonitorTests {
         await monitor.poll()
 
         #expect(await store.items.count == 2)
+        #expect(await store.items.first?.id == oldest.id)
         #expect(pasteboard.current.first?[PasteboardType.hypomnixOrigin] != nil)
         #expect(pasteboard.current.first?[PasteboardType.plainText] == Data("one".utf8))
     }

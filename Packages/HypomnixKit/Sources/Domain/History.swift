@@ -81,6 +81,13 @@ public struct History: Sendable {
         items[index].retention = .temporary
     }
 
+    /// Moves an item to the top as the most recent copy (for example after copying it again).
+    public mutating func promote(_ id: UUID, at date: Date) throws(HistoryError) {
+        var item = try items.remove(at: indexOf(id))
+        item.capturedAt = date
+        items.insert(item, at: 0)
+    }
+
     public mutating func remove(_ id: UUID) throws(HistoryError) {
         try items.remove(at: indexOf(id))
     }

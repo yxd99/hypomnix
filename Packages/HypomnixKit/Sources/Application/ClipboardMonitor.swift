@@ -94,5 +94,7 @@ public final class ClipboardMonitor {
         var representations = clip.representations
         representations[PasteboardType.hypomnixOrigin] = Data()
         ownChangeCount = pasteboard.write(representations)
+        // What is on the pasteboard is the current item: show it at the top.
+        try? await store.promote(id)
     }
 }

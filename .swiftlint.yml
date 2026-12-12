@@ -9,7 +9,7 @@ line_length:
   warning: 120
   error: 160
 identifier_name:
-  excluded: [id, x, y]
+  excluded: [id, x, y, s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10] # s0–s10: Stone ramp names from the design proposal
 opt_in_rules:
   - empty_count
   - force_unwrapping
