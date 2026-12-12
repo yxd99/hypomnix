@@ -29,7 +29,7 @@ The ten phases come from section 13 of the product brief. This file is the durab
 | 6 | Encrypted persistence | Keychain key, AES-GCM, SQLite, file bookmarks | Round-trip test; temporary items are never written | Done, PR #3 (`odd/tasks/kept-persistence.md`) |
 | 7 | Native interface | Menu bar popover and its states | Parity with the approved design; keyboard and VoiceOver | In review, PR #4 (`odd/tasks/native-ui.md`) |
 | 8 | macOS integration | Settings window, launch at login (SMAppService), notifications | Every settings section works | In progress (`odd/tasks/macos-integration.md`) |
-| 9 | Quality | Security audit, Instruments measurements | No serious findings; CPU and memory use measured | Done on branch, manual checklist pending (`odd/tasks/quality.md`, `docs/MANUAL-CHECKLIST.md`) |
+| 9 | Quality | Security audit, Instruments measurements | No serious findings; CPU and memory use measured | Done on branch, manual checklist passed (`odd/tasks/quality.md`, `docs/MANUAL-CHECKLIST.md`) |
 | 10 | Distribution | Developer ID signing, notarization, cask in the owner's tap, GitHub Actions | `brew install --cask hypomnix` works | Not started |
 
 ## Carried over
