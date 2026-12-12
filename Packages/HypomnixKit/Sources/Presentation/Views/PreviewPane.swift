@@ -10,8 +10,37 @@ struct PreviewPane: View {
     let clip: CapturedClip
     let onClose: () -> Void
 
+    /// Explicit way back to the list; Esc does the same.
+    private var backBar: some View {
+        HStack {
+            Button(action: onClose) {
+                HStack(spacing: Space.xsmall) {
+                    Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
+                    Text("Back")
+                }
+                .font(Typography.metadata)
+                .foregroundStyle(theme.textSecondary)
+                .padding(.vertical, Space.xsmall)
+                .padding(.trailing, Space.medium)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Back to the list (Esc)")
+            .accessibilityLabel("Back to the list")
+            Spacer()
+            Text("Esc")
+                .font(Typography.metadata)
+                .foregroundStyle(theme.textSecondary)
+                .padding(.horizontal, Space.small)
+                .padding(.vertical, 1)
+                .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(theme.hairline, lineWidth: 1))
+                .accessibilityHidden(true)
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.large) {
+            backBar
             content
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .padding(Space.large)
@@ -35,8 +64,6 @@ struct PreviewPane: View {
         .padding(.bottom, Space.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.wall)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onClose)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, onClose)
         .accessibilityLabel("Preview")
