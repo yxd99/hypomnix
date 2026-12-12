@@ -1,0 +1,79 @@
+public import Foundation
+internal import os
+
+/// The system pasteboard as seen by the application layer.
+@MainActor
+public protocol PasteboardPort: AnyObject {
+    var changeCount: Int { get }
+    func readSnapshot() -> PasteboardSnapshot
+    /// Replaces the pasteboard contents and returns the new change count.
+    func write(_ representations: [String: Data]) -> Int
+}
+
+public enum CopyError: Error, Hashable, Sendable {
+    case notFound
+}
+
+/// Watches the pasteboard and feeds new copies into the history.
+/// Logs carry kinds and reasons only, never copied content.
+@MainActor
+public final class ClipboardMonitor {
+    public var policy: CapturePolicy
+
+    private let pasteboard: any PasteboardPort
+    private let store: HistoryStore
+    private var lastChangeCount: Int
+    private var ownChangeCount: Int?
+    private var pollTask: Task<Void, Never>?
+    private let logger = Logger(subsystem: "app.hypomnix", category: "capture")
+
+    public init(pasteboard: any PasteboardPort, store: HistoryStore, policy: CapturePolicy = CapturePolicy()) {
+        self.pasteboard = pasteboard
+        self.store = store
+        self.policy = policy
+        // Whatever is on the pasteboard at launch was copied before Hypomnix ran: leave it alone.
+        lastChangeCount = pasteboard.changeCount
+    }
+
+    public func start(interval: Duration = .milliseconds(500)) {
+        guard pollTask == nil else { return }
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.poll()
+                try? await Task.sleep(for: interval)
+            }
+        }
+    }
+
+    public func stop() {
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    /// Checks the change count and captures the pasteboard only when it moved.
+    public func poll() async {
+        let changeCount = pasteboard.changeCount
+        guard changeCount != lastChangeCount else { return }
+        lastChangeCount = changeCount
+        if changeCount == ownChangeCount {
+            logger.debug("skip: own write")
+            return
+        }
+
+        switch ClipExtractor.extract(pasteboard.readSnapshot(), policy: policy) {
+        case let .capture(clip):
+            await store.capture(clip)
+            logger.debug("captured kind=\(clip.kind.rawValue, privacy: .public)")
+        case let .skip(reason):
+            logger.debug("skip: \(String(describing: reason), privacy: .public)")
+        }
+    }
+
+    /// Writes an entry back to the pasteboard, tagged so it is not captured again.
+    public func copy(_ id: UUID) async throws(CopyError) {
+        guard let clip = await store.payload(for: id) else { throw .notFound }
+        var representations = clip.representations
+        representations[PasteboardType.hypomnixOrigin] = Data()
+        ownChangeCount = pasteboard.write(representations)
+    }
+}
