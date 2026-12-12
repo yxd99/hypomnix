@@ -33,6 +33,20 @@ public struct CapturedClip: Sendable, Equatable {
     public let previewText: String
     public let fileURLs: [URL]
 
+    public init(
+        kind: ClipKind,
+        contentHash: ContentHash,
+        representations: [String: Data],
+        previewText: String,
+        fileURLs: [URL]
+    ) {
+        self.kind = kind
+        self.contentHash = contentHash
+        self.representations = representations
+        self.previewText = previewText
+        self.fileURLs = fileURLs
+    }
+
     public var byteCount: Int {
         representations.values.reduce(0) { $0 + $1.count }
     }
