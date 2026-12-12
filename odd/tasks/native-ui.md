@@ -14,12 +14,16 @@ Objective: build the approved menu bar popover (design/proposal.html sections 3�
 - S10 Verify by looking (§12): snapshot renders of row states × light/dark compared against the proposal.
 
 ## Tasks
-- [ ] T1 S1,S2 inline — Presentation tokens (palette, type, spacing, motion)
-- [ ] T2 S3–S7 inline TDD — HistoryViewModel + row formatting (container logic, fake actions)
-- [ ] T3 S3–S5,S9 inline — Views: header/wordmark, label card row, list, empty, banner, footer, glyph
-- [ ] T4 S6–S8 inline — Preview pane, keyboard, VoiceOver, keep stamp motion
-- [ ] T5 S10 inline — App wiring + snapshot renders + visual comparison against proposal
+- [x] T1 S1,S2 inline — Presentation tokens (palette, type, spacing, motion) — f720f7c, 3f2d21b
+- [x] T2 S3–S7 inline TDD — HistoryViewModel + row formatting (container logic, fake actions) — e4b6a7f
+- [x] T3 S3–S5,S9 inline — Views: header/wordmark, label card row, list, empty, banner, footer, glyph — 8072767
+- [x] T4 S6–S8 inline — Preview pane, keyboard, VoiceOver, keep stamp motion — 8072767 (manual check pending)
+- [x] T5 S10 inline — App wiring + snapshot renders + visual comparison against proposal — d486ded
 
 ## Log
 - L1 (2026-12-12) User: "Ya hice merge, sigue con la fase 7".
 - L2 Impeccable comp-led gates (comp-spec, font-match, browser capture) target web pages; native build verifies with SwiftUI ImageRenderer snapshots against proposal screenshots instead (stated deviation).
+- L3 Theme resolves from SwiftUI environment (colorScheme, colorSchemeContrast) instead of dynamic NSColor so ImageRenderer snapshots follow light/dark. ImageRenderer does not draw ScrollView content: snapshots use a static stack (`staticRendering` environment flag).
+- L4 Visual comparison against proposal §7.1 (headless Chrome capture of the section vs ImageRenderer PNGs, light/dark, empty, capacity full). Fixed after first look: selected border uses text.primary, footer bands with hairlines ("N more below" centered; Copy/Keep left, Collection right), wordmark 13 pt tall, keep action tinted bronze as in the comp.
+- L5 Evidence: Presentation tests 19 (contrast 13 pairs, formatter 6, view model 10), total 99 passed; lint clean; app build succeeded and launched. Assumptions: keep/release use SF Symbols `rectangle.badge.plus` / `rectangle.badge.minus` until custom symbols are drawn; Settings scene is a placeholder (Phase 8); "Raise limit…" opens Settings.
+- L6 Not yet verified by hand: keyboard map, hover preview, keep stamp animation, VoiceOver announcements, Increase Contrast, copy-and-close.
