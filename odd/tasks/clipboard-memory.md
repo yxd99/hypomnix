@@ -13,12 +13,14 @@ Objective: capture pasteboard changes into an in-memory history that is never pe
 - S9 Expose macOS pasteboard access behavior (NSPasteboard.AccessBehavior, macOS 15.4+) for the Privacy pane. "No debes implementar mecanismos que evadan los controles de privacidad de macOS."
 
 ## Tasks
-- [ ] T1 S2,S3,S4,S5,S6(size) inline TDD — Application: snapshot model, CapturePolicy, ClipExtractor
-- [ ] T2 S5,S6 inline TDD — Application: HistoryStore actor (payloads in RAM, change stream)
-- [ ] T3 S1,S2,S7,S8 inline TDD — Application: ClipboardMonitor + writer with fake ports
-- [ ] T4 S1,S4,S7,S9 inline — Infrastructure: SystemPasteboard adapter, integration tests on a private named pasteboard
-- [ ] T5 inline — App wiring: start monitor at launch (no UI)
+- [x] T1 S2,S3,S4,S5,S6(size) inline TDD — Application: snapshot model, CapturePolicy, ClipExtractor — 3078d8e, refactor 7574617
+- [x] T2 S5,S6 inline TDD — Application: HistoryStore actor (payloads in RAM, change stream) — 79e9cde
+- [x] T3 S1,S2,S7,S8 inline TDD — Application: ClipboardMonitor + writer with fake ports — 5729a3c
+- [x] T4 S1,S4,S7,S9 inline — Infrastructure: SystemPasteboard adapter, integration tests on a private named pasteboard — f0009bc
+- [x] T5 inline — App wiring: start monitor at launch (no UI) — 892c4f7
 
 ## Log
 - L1 (2026-12-12) User: "si, pero haces pull de los cambios" — approve Phase 5 after pulling main (already up to date).
 - L2 Evidence: SDK NSPasteboard.h declares NSPasteboardAccessBehavior {Default, Ask, AlwaysAllow, AlwaysDeny} API_AVAILABLE(macos(15.4)).
+- L3 Evidence: RED observed for T1 (empty Application target), T2 and T3 (missing types). T4 tests written alongside the adapter (no separate RED). `swift test`: Domain 17, Application 26, Infrastructure 4 passed. `swiftlint --strict` and `swiftformat --lint` clean (SwiftLint trailing_comma disabled: SwiftFormat owns commas). App Debug build succeeded with GITHUB_MCP_TOKEN unset and DerivedData outside the repo.
+- L4 Known gaps: S8 log content is enforced by code review only (no automated test). Re-copy of multi-file references writes only the first URL. Manual check on the real general pasteboard (including the macOS access prompt) still pending. Default 0.5 s polling not yet measured for energy impact (Phase 9).
