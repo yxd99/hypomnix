@@ -140,13 +140,12 @@ struct HistoryViewModelTests {
         #expect(full.capacityMessage == "All 1 places hold kept items, so new copies are not being remembered.")
     }
 
-    @Test("Selection survives updates while its row exists")
-    func selectionSurvives() throws {
+    @Test("A new copy becomes the selection")
+    func newCopySelected() throws {
         let first = try entry("a", at: 2)
         let second = try entry("b", at: 1)
         let model = model([first, second])
         model.moveSelection(by: 1)
-        let selected = model.selection
         let third = try entry("c", at: 3)
         model.apply(
             items: [third.0, first.0, second.0],
@@ -154,6 +153,31 @@ struct HistoryViewModelTests {
             capacity: 25,
             isFullOfKept: false
         )
+        #expect(model.selection == third.0.id)
+    }
+
+    @Test("Updates without a new copy keep the selection (for example after keep)")
+    func selectionSurvives() throws {
+        let first = try entry("a", at: 2)
+        let second = try entry("b", at: 1)
+        let model = model([first, second])
+        model.moveSelection(by: 1)
+        let selected = model.selection
+        model.apply(
+            items: [first.0, second.0],
+            payloads: [first.0.id: first.1, second.0.id: second.1],
+            capacity: 25,
+            isFullOfKept: false
+        )
         #expect(model.selection == selected)
+    }
+
+    @Test("Opening the popover selects the newest item")
+    func resetOnOpen() throws {
+        let model = try model([entry("a", at: 2), entry("b", at: 1)])
+        model.moveSelection(by: 1)
+        model.popoverOpened()
+        #expect(model.selection == model.visibleRows.first?.id)
+        #expect(model.previewID == nil)
     }
 }

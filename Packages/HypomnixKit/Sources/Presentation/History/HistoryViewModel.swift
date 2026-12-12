@@ -75,7 +75,12 @@ public final class HistoryViewModel {
         self.payloads = payloads
         self.capacity = capacity
         self.isFullOfKept = isFullOfKept
+        let previousIDs = Set(rows.map(\.id))
         rows = items.compactMap { item in payloads[item.id].map { formatter.row(for: item, clip: $0) } }
+        // A new copy arriving at the top becomes the selection; other updates keep it.
+        if let newest = visibleRows.first, !previousIDs.isEmpty, !previousIDs.contains(newest.id) {
+            selection = newest.id
+        }
         keepSelectionVisible()
         if let previewID, !rows.contains(where: { $0.id == previewID }) { self.previewID = nil }
     }
@@ -135,6 +140,12 @@ public final class HistoryViewModel {
 
     public func cancelDeletion() {
         pendingDeletion = nil
+    }
+
+    /// Each time the popover opens it starts at the newest item, with no preview.
+    public func popoverOpened() {
+        selection = visibleRows.first?.id
+        previewID = nil
     }
 
     public func togglePreview() {

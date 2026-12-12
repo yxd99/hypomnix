@@ -7,11 +7,11 @@ struct LabelCardRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let row: HistoryRow
     let isSelected: Bool
+    let isHovered: Bool
     let stamped: Bool
     let onCopy: () -> Void
     let onToggleKeep: () -> Void
     let onDelete: () -> Void
-    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: Space.medium) {
@@ -47,7 +47,6 @@ struct LabelCardRow: View {
         .shadow(color: .black.opacity(isSelected ? 0.12 : 0), radius: 1, y: 1)
         .opacity(row.isMissing ? 0.55 : 1)
         .contentShape(shape)
-        .onHover { isHovered = $0 }
         .animation(
             Motion.gated(row.isKept ? Motion.keep : Motion.release, reduceMotion: reduceMotion),
             value: row.isKept

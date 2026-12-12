@@ -28,6 +28,8 @@ struct HistoryMenuContent: View {
     @Environment(\.staticRendering) private var staticRendering
     @FocusState private var listFocused: Bool
     @State private var hoverPreviewTask: Task<Void, Never>?
+    /// Owned here, not per row: when rows shift under a still pointer macOS sends no new hover event.
+    @State private var hoveredID: UUID?
 
     private let rowHeight: CGFloat = 40
 
@@ -64,7 +66,15 @@ struct HistoryMenuContent: View {
         .focusable()
         .focused($listFocused)
         .focusEffectDisabled()
-        .onAppear { listFocused = true }
+        .onAppear {
+            listFocused = true
+            hoveredID = nil
+            model.popoverOpened()
+        }
+        .onChange(of: model.visibleRows.map(\.id)) {
+            hoveredID = nil
+            hoverPreviewTask?.cancel()
+        }
         .onKeyPress(keys: [.upArrow, .downArrow, .return, .space, .delete, .deleteForward]) { handle($0) }
         .onKeyPress(characters: .init(charactersIn: "k10"), phases: .down) { press in
             guard press.modifiers.contains(.command) else { return .ignored }
@@ -146,6 +156,7 @@ struct HistoryMenuContent: View {
                     LabelCardRow(
                         row: row,
                         isSelected: row.id == model.selection,
+                        isHovered: false,
                         stamped: false,
                         onCopy: {},
                         onToggleKeep: {},
@@ -168,6 +179,7 @@ struct HistoryMenuContent: View {
                         LabelCardRow(
                             row: row,
                             isSelected: row.id == model.selection,
+                            isHovered: row.id == hoveredID,
                             stamped: row.id == model.justKept,
                             onCopy: { copy(row.id) },
                             onToggleKeep: { model.selection = row.id; Task { await model.toggleKeepSelection() } },
@@ -175,7 +187,10 @@ struct HistoryMenuContent: View {
                         )
                         .id(row.id)
                         .onTapGesture { copy(row.id) }
-                        .onHover { hovering in schedulePreview(row.id, hovering: hovering) }
+                        .onHover { hovering in
+                            if hovering { hoveredID = row.id } else if hoveredID == row.id { hoveredID = nil }
+                            schedulePreview(row.id, hovering: hovering)
+                        }
                         .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                     }
                 }
