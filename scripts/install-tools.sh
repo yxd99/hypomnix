@@ -10,7 +10,8 @@ shift
 mkdir -p "$dest"
 
 fetch() { # name url sha256
-  local file="$dest/$(basename "$2")"
+  local file
+  file="$dest/$(basename "$2")"
   curl --fail --silent --show-error --location --output "$file" "$2"
   echo "$3  $file" | shasum -a 256 --check --status || {
     echo "checksum mismatch for $1" >&2

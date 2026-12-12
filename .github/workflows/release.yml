@@ -51,6 +51,7 @@ jobs:
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           keychain_password="$(uuidgen)"
+          trap 'rm -f "$RUNNER_TEMP/certificate.p12"' EXIT
           echo "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
           security create-keychain -p "$keychain_password" "$keychain"
           security set-keychain-settings -lut 3600 "$keychain"
@@ -103,6 +104,7 @@ jobs:
           NOTARY_API_ISSUER_ID: ${{ secrets.NOTARY_API_ISSUER_ID }}
         run: |
           key="$RUNNER_TEMP/notary.p8"
+          trap 'rm -f "$key"' EXIT
           echo "$NOTARY_API_KEY_P8" | base64 --decode > "$key"
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
           xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --wait \
