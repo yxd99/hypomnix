@@ -216,3 +216,29 @@ struct HistoryKeepTests {
         #expect(history.temporaryCount == 0)
     }
 }
+
+@Suite("Promote")
+struct HistoryPromoteTests {
+    @Test("Copying an older item again moves it to the top with a new time, keeping its retention")
+    func promote() throws {
+        var history = History()
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let older = ClipItem(kind: .plainText, contentHash: ContentHash("a"), capturedAt: base)
+        let newer = ClipItem(kind: .plainText, contentHash: ContentHash("b"), capturedAt: base.addingTimeInterval(1))
+        history.insert(older)
+        history.insert(newer)
+        try history.keep(older.id, as: AccessionNumber(3))
+
+        try history.promote(older.id, at: base.addingTimeInterval(5))
+
+        #expect(history.items.map(\.id) == [older.id, newer.id])
+        #expect(history.items[0].capturedAt == base.addingTimeInterval(5))
+        #expect(history.items[0].retention == .kept(AccessionNumber(3)))
+    }
+
+    @Test("Promoting an unknown item fails")
+    func promoteUnknown() {
+        var history = History()
+        #expect(throws: HistoryError.notFound) { try history.promote(UUID(), at: .now) }
+    }
+}

@@ -157,6 +157,17 @@ public actor HistoryStore {
         publish()
     }
 
+    /// Moves an item to the top as the current copy. In memory only: a kept item's stored order
+    /// still follows when it was first copied.
+    public func promote(_ id: UUID) throws(StoreError) {
+        do {
+            try history.promote(id, at: now())
+        } catch {
+            throw .history(error)
+        }
+        publish()
+    }
+
     public func clearTemporaries() {
         release(history.removeAllTemporaries())
         publish()
