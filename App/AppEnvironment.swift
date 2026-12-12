@@ -1,14 +1,17 @@
 import Application
+import Domain
+import Foundation
 import Infrastructure
 import Observation
 import os
+import Presentation
 
 /// Composition root: builds the long-lived services once, restores kept items, then starts capture.
 @MainActor
 @Observable
 final class AppEnvironment {
     let store: HistoryStore
-    private(set) var itemCount = 0
+    let history: HistoryViewModel
     /// False when encrypted storage could not be opened: kept items then live in memory only.
     private(set) var isPersistenceAvailable: Bool
     private(set) var unreadableKeptCount = 0
@@ -34,6 +37,7 @@ final class AppEnvironment {
 
         let monitor = ClipboardMonitor(pasteboard: SystemPasteboard(), store: store, activity: SystemActivity())
         self.monitor = monitor
+        history = HistoryViewModel(actions: AppActions(store: store, monitor: monitor), formatter: .live)
         powerObserver = SystemPowerObserver(suspend: { monitor.stop() }, resume: { monitor.start() })
 
         tasks.append(Task { [weak self] in
@@ -47,10 +51,51 @@ final class AppEnvironment {
             }
             monitor.start()
         })
-        tasks.append(Task { [weak self] in
+        tasks.append(Task { [weak self, history] in
+            var payloads: [UUID: CapturedClip] = [:]
             for await snapshot in await store.changes() {
-                self?.itemCount = snapshot.items.count
+                // Payloads never change for an id, so only new entries are fetched.
+                let ids = Set(snapshot.items.map(\.id))
+                payloads = payloads.filter { ids.contains($0.key) }
+                for item in snapshot.items where payloads[item.id] == nil {
+                    payloads[item.id] = await store.payload(for: item.id)
+                }
+                guard self != nil else { return }
+                history.apply(
+                    items: snapshot.items,
+                    payloads: payloads,
+                    capacity: snapshot.capacity.value,
+                    isFullOfKept: snapshot.isFullOfKept
+                )
             }
         })
+    }
+}
+
+/// Bridges popover commands to the store and the pasteboard.
+@MainActor
+final class AppActions: HistoryActions {
+    private let store: HistoryStore
+    private let monitor: ClipboardMonitor
+
+    init(store: HistoryStore, monitor: ClipboardMonitor) {
+        self.store = store
+        self.monitor = monitor
+    }
+
+    func copy(_ id: UUID) async throws {
+        try await monitor.copy(id)
+    }
+
+    func keep(_ id: UUID) async throws -> AccessionNumber {
+        try await store.keep(id)
+    }
+
+    func release(_ id: UUID) async throws {
+        try await store.release(id)
+    }
+
+    func delete(_ id: UUID) async throws {
+        try await store.remove(id)
     }
 }
