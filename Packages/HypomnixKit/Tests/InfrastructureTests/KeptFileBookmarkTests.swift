@@ -51,6 +51,7 @@ struct KeptFileBookmarkTests {
         let clip = try #require(try await repository().loadAll().records.first?.clip)
 
         #expect(clip.fileURLs.map(\.lastPathComponent) == ["Budget-2027-final.xlsx"])
+        #expect(try await repository().loadAll().records.first?.missingFileURLs == [])
         #expect(clip.representations[PasteboardType.fileURL].flatMap { String(bytes: $0, encoding: .utf8) }?
             .hasSuffix("Budget-2027-final.xlsx") == true)
     }
@@ -76,8 +77,64 @@ struct KeptFileBookmarkTests {
         try await repository().save(record(for: original))
         try FileManager.default.removeItem(at: original)
 
-        let url = try #require(try await repository().loadAll().records.first?.clip.fileURLs.first)
+        let record = try #require(try await repository().loadAll().records.first)
 
-        #expect(url.lastPathComponent == "Gone.txt")
+        #expect(record.clip.fileURLs.map(\.lastPathComponent) == ["Gone.txt"])
+        #expect(record.missingFileURLs.map(\.lastPathComponent) == ["Gone.txt"])
+    }
+}
+
+/// Bookmarks keyed by their bytes, so tests control resolution and staleness.
+private final class ScriptedBookmarker: FileBookmarking, @unchecked Sendable {
+    var resolutions: [Data: ResolvedBookmark] = [:]
+    func bookmark(for _: URL) -> Data? { nil }
+    func resolve(_ data: Data) -> ResolvedBookmark? { resolutions[data] }
+}
+
+@Suite("Kept file references: refresh safety")
+struct KeptBookmarkRefreshTests {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("hypomnix-refresh-\(UUID().uuidString)")
+    let key = SymmetricKey(size: .bits256)
+
+    @Test("Refreshing one stale bookmark never erases another file's bookmark")
+    func refreshKeepsUnresolvedBookmarks() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fileA = URL(fileURLWithPath: "/Volumes/Work/a.txt")
+        let fileB = URL(fileURLWithPath: "/Volumes/Backup/b.txt")
+        let first = ScriptedBookmarker()
+        let repository = try SQLiteKeptRepository(directory: root, key: key, bookmarker: first)
+        try await repository.save(fileRecord([fileA, fileB]), bookmarks: [Data("A".utf8), Data("B".utf8)])
+
+        // Launch 1: A was moved (stale, refreshed to A2); B's volume is not mounted.
+        first.resolutions = [Data("A".utf8): ResolvedBookmark(
+            url: URL(fileURLWithPath: "/Volumes/Work/moved/a.txt"),
+            refreshed: Data("A2".utf8)
+        )]
+        _ = try await repository.loadAll()
+
+        // Launch 2: B's volume is back and B moved too.
+        let second = ScriptedBookmarker()
+        second.resolutions = [
+            Data("A2".utf8): ResolvedBookmark(url: URL(fileURLWithPath: "/Volumes/Work/moved/a.txt"), refreshed: nil),
+            Data("B".utf8): ResolvedBookmark(url: URL(fileURLWithPath: "/Volumes/Backup/moved/b.txt"), refreshed: nil),
+        ]
+        let reopened = try SQLiteKeptRepository(directory: root, key: key, bookmarker: second)
+        let urls = try #require(try await reopened.loadAll().records.first?.clip.fileURLs)
+
+        #expect(urls.map(\.path) == ["/Volumes/Work/moved/a.txt", "/Volumes/Backup/moved/b.txt"])
+    }
+
+    func fileRecord(_ urls: [URL]) throws -> KeptRecord {
+        let snapshot = PasteboardSnapshot(changeCount: 1, items: urls.map {
+            PasteboardItemSnapshot([PasteboardType.fileURL: Data($0.absoluteString.utf8)])
+        })
+        let clip = try #require(ClipExtractor.extract(snapshot, policy: CapturePolicy(captureFiles: true)).capturedClip)
+        let item = ClipItem(
+            kind: .fileReference,
+            contentHash: clip.contentHash,
+            capturedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            retention: .kept(AccessionNumber(1))
+        )
+        return KeptRecord(item: item, clip: clip, keptAt: Date(timeIntervalSince1970: 1_800_000_001))
     }
 }

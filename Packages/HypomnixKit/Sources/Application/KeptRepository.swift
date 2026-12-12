@@ -6,11 +6,14 @@ public struct KeptRecord: Sendable, Equatable {
     public let item: ClipItem
     public let clip: CapturedClip
     public let keptAt: Date
+    /// File references that could not be found when the item was restored.
+    public let missingFileURLs: [URL]
 
-    public init(item: ClipItem, clip: CapturedClip, keptAt: Date) {
+    public init(item: ClipItem, clip: CapturedClip, keptAt: Date, missingFileURLs: [URL] = []) {
         self.item = item
         self.clip = clip
         self.keptAt = keptAt
+        self.missingFileURLs = missingFileURLs
     }
 }
 
@@ -44,4 +47,8 @@ public protocol KeptRepository: Sendable {
 public enum StoreError: Error, Hashable, Sendable {
     case history(HistoryError)
     case storageFailed
+    /// Kept items have not been restored yet, so a new accession number could collide.
+    case notRestored
+    /// Another keep, release or remove of the same item is still writing to disk.
+    case busy
 }

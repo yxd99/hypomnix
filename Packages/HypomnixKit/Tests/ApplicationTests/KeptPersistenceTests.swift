@@ -48,13 +48,15 @@ private let base = Date(timeIntervalSince1970: 1_800_000_000)
 struct KeptPersistenceTests {
     private let repository = FakeKeptRepository()
 
-    func makeStore() -> HistoryStore {
-        HistoryStore(repository: repository, now: { base })
+    func makeStore() async throws -> HistoryStore {
+        let store = HistoryStore(repository: repository, now: { base })
+        try await store.restore()
+        return store
     }
 
     @Test("Los elementos conservados se almacenan localmente; temporales nunca")
     func keepWritesOnlyKept() async throws {
-        let store = makeStore()
+        let store = try await makeStore()
         try await store.capture(clip("temporary"))
         try await store.capture(clip("keep me"))
         let target = try #require(await store.items.first)
@@ -70,7 +72,7 @@ struct KeptPersistenceTests {
 
     @Test("A failed write leaves the item temporary")
     func failedWriteReverts() async throws {
-        let store = makeStore()
+        let store = try await makeStore()
         try await store.capture(clip("a"))
         let id = try #require(await store.items.first?.id)
         await repository.setFailWrites(true)
@@ -81,7 +83,7 @@ struct KeptPersistenceTests {
 
     @Test("Release and remove delete the stored row")
     func releaseAndRemoveDelete() async throws {
-        let store = makeStore()
+        let store = try await makeStore()
         try await store.capture(clip("a"))
         try await store.capture(clip("b"))
         let items = await store.items
@@ -97,7 +99,7 @@ struct KeptPersistenceTests {
 
     @Test("A failed delete on release keeps the item kept")
     func failedReleaseReverts() async throws {
-        let store = makeStore()
+        let store = try await makeStore()
         try await store.capture(clip("a"))
         let id = try #require(await store.items.first?.id)
         try await store.keep(id)
@@ -109,7 +111,7 @@ struct KeptPersistenceTests {
 
     @Test("Accession numbers are never reused")
     func accessionNeverReused() async throws {
-        let store = makeStore()
+        let store = try await makeStore()
         try await store.capture(clip("a"))
         let first = try #require(await store.items.first?.id)
         try await store.keep(first)
@@ -136,7 +138,7 @@ struct KeptPersistenceTests {
         )
         try await repository.seed(KeptRecord(item: older, clip: clip("older"), keptAt: base))
         try await repository.seed(KeptRecord(item: newer, clip: clip("newer"), keptAt: base))
-        let store = makeStore()
+        let store = HistoryStore(repository: repository, now: { base })
 
         let summary = try await store.restore()
 
@@ -146,6 +148,14 @@ struct KeptPersistenceTests {
         try await store.capture(clip("c"))
         let fresh = try #require(await store.items.first?.id)
         #expect(try await store.keep(fresh) == AccessionNumber(8))
+    }
+
+    @Test("Keep is refused until kept items were restored")
+    func keepBeforeRestore() async throws {
+        let store = HistoryStore(repository: repository, now: { base })
+        try await store.capture(clip("a"))
+        let id = try #require(await store.items.first?.id)
+        await #expect(throws: StoreError.notRestored) { try await store.keep(id) }
     }
 
     @Test("Without a repository, keep still works in memory")

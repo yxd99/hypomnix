@@ -113,4 +113,17 @@ struct SQLiteKeptRepositoryTests {
         #expect(dirMode == 0o700)
         #expect(fileMode == 0o600)
     }
+
+    @Test("A duplicate accession number fails instead of replacing another kept item")
+    func duplicateAccessionRejected() async throws {
+        defer { cleanup() }
+        let repository = try open()
+        let original = try textRecord("original", number: 1, at: 1_800_000_000)
+        try await repository.save(original)
+
+        await #expect(throws: (any Error).self) {
+            try await repository.save(textRecord("intruder", number: 1, at: 1_800_000_100))
+        }
+        #expect(try await open().loadAll().records == [original])
+    }
 }

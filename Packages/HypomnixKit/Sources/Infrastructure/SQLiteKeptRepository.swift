@@ -71,6 +71,11 @@ public actor SQLiteKeptRepository: KeptRepository {
     }
 
     public func save(_ record: KeptRecord) throws {
+        try save(record, bookmarks: record.clip.fileURLs.map { bookmarker.bookmark(for: $0) ?? Data() })
+    }
+
+    /// Saves with explicit bookmark bytes, one per file URL (used when refreshing stale bookmarks).
+    func save(_ record: KeptRecord, bookmarks: [Data]) throws {
         guard case let .kept(number) = record.item.retention else { return }
         let row = Row(
             id: record.item.id,
@@ -85,7 +90,7 @@ public actor SQLiteKeptRepository: KeptRepository {
             representations: record.clip.representations,
             previewText: record.clip.previewText,
             fileURLs: record.clip.fileURLs.map(\.absoluteString),
-            bookmarks: record.clip.fileURLs.map { bookmarker.bookmark(for: $0) ?? Data() }
+            bookmarks: bookmarks
         )
         try write(row, sealed: sealer.seal(payload, context: row.context))
     }
@@ -101,20 +106,24 @@ public actor SQLiteKeptRepository: KeptRepository {
         let statement = try prepare("SELECT id, accession, kind, captured_at, kept_at, sealed FROM kept_items")
         defer { sqlite3_finalize(statement) }
         var records: [KeptRecord] = []
-        var stale: [KeptRecord] = []
+        var refreshes: [(KeptRecord, [Data])] = []
         var unreadable = 0
-        while sqlite3_step(statement) == SQLITE_ROW {
-            guard let (record, isStale) = decode(statement) else {
+        var status = sqlite3_step(statement)
+        while status == SQLITE_ROW {
+            if let decoded = decode(statement) {
+                records.append(decoded.record)
+                if let bookmarks = decoded.refreshedBookmarks { refreshes.append((decoded.record, bookmarks)) }
+            } else {
                 unreadable += 1
-                continue
             }
-            records.append(record)
-            if isStale { stale.append(record) }
+            status = sqlite3_step(statement)
         }
+        // A scan that stops early must not look like a complete restore.
+        guard status == SQLITE_DONE else { throw SQLiteError.statement(status) }
         sqlite3_reset(statement)
-        // Re-seal rows whose bookmarks macOS reported as stale, so they keep resolving.
-        for record in stale {
-            try? save(record)
+        // Re-seal rows whose bookmarks changed, keeping every bookmark that did not resolve.
+        for (record, bookmarks) in refreshes {
+            try? save(record, bookmarks: bookmarks)
         }
         return try KeptSnapshot(records: records, highestAccession: highestAccession(), unreadableCount: unreadable)
     }
@@ -138,8 +147,10 @@ public actor SQLiteKeptRepository: KeptRepository {
         try Self.execute(database, "BEGIN IMMEDIATE")
         do {
             let insert = try prepare("""
-            INSERT OR REPLACE INTO kept_items (id, accession, kind, captured_at, kept_at, sealed)
+            INSERT INTO kept_items (id, accession, kind, captured_at, kept_at, sealed)
             VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET accession = excluded.accession, kind = excluded.kind,
+                captured_at = excluded.captured_at, kept_at = excluded.kept_at, sealed = excluded.sealed
             """)
             defer { sqlite3_finalize(insert) }
             bind(insert, 1, row.id.uuidString)
@@ -166,7 +177,7 @@ public actor SQLiteKeptRepository: KeptRepository {
         }
     }
 
-    private func decode(_ statement: OpaquePointer) -> (KeptRecord, stale: Bool)? {
+    private func decode(_ statement: OpaquePointer) -> (record: KeptRecord, refreshedBookmarks: [Data]?)? {
         guard let idText = sqlite3_column_text(statement, 0), let id = UUID(uuidString: String(cString: idText)),
               let kindText = sqlite3_column_text(statement, 2),
               let blob = sqlite3_column_blob(statement, 5) else { return nil }
@@ -182,7 +193,8 @@ public actor SQLiteKeptRepository: KeptRepository {
               let kind = ClipKind(rawValue: payload.kind), kind.rawValue == row.kind else { return nil }
 
         var representations = payload.representations
-        let (urls, stale) = resolveFiles(payload)
+        let files = resolveFiles(payload)
+        let urls = files.urls
         if let first = urls.first {
             representations[PasteboardType.fileURL] = Data(first.absoluteString.utf8)
         }
@@ -200,21 +212,46 @@ public actor SQLiteKeptRepository: KeptRepository {
             capturedAt: Date(timeIntervalSince1970: row.capturedAt),
             retention: .kept(AccessionNumber(row.accession))
         )
-        return (KeptRecord(item: item, clip: clip, keptAt: Date(timeIntervalSince1970: row.keptAt)), stale)
+        let record = KeptRecord(
+            item: item,
+            clip: clip,
+            keptAt: Date(timeIntervalSince1970: row.keptAt),
+            missingFileURLs: files.missing
+        )
+        return (record, files.bookmarks == payload.bookmarks ? nil : files.bookmarks)
     }
 
-    /// Current location of each kept file; the last known URL when a bookmark cannot be resolved.
-    private func resolveFiles(_ payload: SealedPayload) -> ([URL], stale: Bool) {
-        var stale = false
-        let urls = payload.fileURLs.enumerated().compactMap { index, stored -> URL? in
-            let bookmark = index < payload.bookmarks.count ? payload.bookmarks[index] : Data()
-            if !bookmark.isEmpty, let resolved = bookmarker.resolve(bookmark) {
-                if resolved.refreshed != nil || resolved.url.absoluteString != stored { stale = true }
-                return resolved.url
+    private struct ResolvedFiles {
+        var urls: [URL] = []
+        var bookmarks: [Data] = []
+        var missing: [URL] = []
+    }
+
+    /// Current location of each kept file, the bookmarks to store from now on, and the files not found.
+    /// A bookmark that does not resolve (missing file, unmounted volume) is kept untouched.
+    private func resolveFiles(_ payload: SealedPayload) -> ResolvedFiles {
+        var files = ResolvedFiles()
+        for (index, stored) in payload.fileURLs.enumerated() {
+            guard let storedURL = URL(string: stored) else { continue }
+            let original = index < payload.bookmarks.count ? payload.bookmarks[index] : Data()
+            var url = storedURL
+            var bookmark = original
+            if !original.isEmpty, let resolved = bookmarker.resolve(original) {
+                url = resolved.url
+                let moved = storedURL.resolvingSymlinksInPath().path != url.resolvingSymlinksInPath().path
+                if let refreshed = resolved.refreshed {
+                    bookmark = refreshed
+                } else if moved, let fresh = bookmarker.bookmark(for: url) {
+                    bookmark = fresh
+                }
             }
-            return URL(string: stored)
+            if !FileManager.default.fileExists(atPath: url.path) {
+                files.missing.append(url)
+            }
+            files.urls.append(url)
+            files.bookmarks.append(bookmark)
         }
-        return (urls, stale)
+        return files
     }
 
     private func highestAccession() throws -> Int {

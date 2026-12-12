@@ -17,6 +17,9 @@ public actor HistoryStore {
     private let now: @Sendable () -> Date
     private let repository: (any KeptRepository)?
     private var highestAccession = 0
+    private var isRestored: Bool
+    /// Items with a disk write in progress; other mutations of them wait for it to finish.
+    private var inFlight: Set<UUID> = []
 
     public init(
         capacity: HistoryCapacity = .default,
@@ -25,6 +28,7 @@ public actor HistoryStore {
     ) {
         history = History(capacity: capacity)
         self.repository = repository
+        isRestored = repository == nil
         self.now = now
     }
 
@@ -63,7 +67,11 @@ public actor HistoryStore {
         } catch {
             throw .storageFailed
         }
-        highestAccession = max(highestAccession, snapshot.highestAccession)
+        let highestRestored = snapshot.records.compactMap { record -> Int? in
+            if case let .kept(number) = record.item.retention { return number.value }
+            return nil
+        }.max() ?? 0
+        highestAccession = max(highestAccession, snapshot.highestAccession, highestRestored)
         var restored = 0
         for record in snapshot.records.sorted(by: { $0.item.capturedAt < $1.item.capturedAt }) {
             if case .added = history.insert(record.item) {
@@ -71,6 +79,7 @@ public actor HistoryStore {
                 restored += 1
             }
         }
+        isRestored = true
         publish()
         return RestoreSummary(restored: restored, unreadable: snapshot.unreadableCount)
     }
@@ -79,6 +88,9 @@ public actor HistoryStore {
     /// If the write fails the item stays temporary.
     @discardableResult
     public func keep(_ id: UUID) async throws(StoreError) -> AccessionNumber {
+        guard isRestored else { throw .notRestored }
+        try begin(id)
+        defer { inFlight.remove(id) }
         let number = AccessionNumber(highestAccession + 1)
         do {
             try history.keep(id, as: number)
@@ -104,6 +116,8 @@ public actor HistoryStore {
 
     /// Makes a kept item temporary again and deletes it from disk.
     public func release(_ id: UUID) async throws(StoreError) {
+        try begin(id)
+        defer { inFlight.remove(id) }
         guard let item = history.items.first(where: { $0.id == id }) else { throw .history(.notFound) }
         guard case let .kept(number) = item.retention else { throw .history(.notKept) }
         do {
@@ -124,6 +138,8 @@ public actor HistoryStore {
 
     /// Removes an item; a kept item is deleted from disk first.
     public func remove(_ id: UUID) async throws(StoreError) {
+        try begin(id)
+        defer { inFlight.remove(id) }
         guard let item = history.items.first(where: { $0.id == id }) else { throw .history(.notFound) }
         if item.isKept, let repository {
             do {
@@ -164,6 +180,11 @@ public actor HistoryStore {
         subscribers[id] = continuation
         continuation.yield(snapshot)
         return stream
+    }
+
+    private func begin(_ id: UUID) throws(StoreError) {
+        guard !inFlight.contains(id) else { throw .busy }
+        inFlight.insert(id)
     }
 
     private func unsubscribe(_ id: UUID) {
