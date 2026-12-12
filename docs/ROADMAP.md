@@ -30,7 +30,7 @@ The ten phases come from section 13 of the product brief. This file is the durab
 | 7 | Native interface | Menu bar popover and its states | Parity with the approved design; keyboard and VoiceOver | In review, PR #4 (`odd/tasks/native-ui.md`) |
 | 8 | macOS integration | Settings window, launch at login (SMAppService), notifications | Every settings section works | In progress (`odd/tasks/macos-integration.md`) |
 | 9 | Quality | Security audit, Instruments measurements | No serious findings; CPU and memory use measured | Done on branch, manual checklist passed (`odd/tasks/quality.md`, `docs/MANUAL-CHECKLIST.md`) |
-| 10 | Distribution | GitHub Actions release of the ad-hoc signed app (zip, SHA-256, appcast), Sparkle updates; Developer ID and notarization ready behind secrets; no Homebrew cask (owner decision) | A tagged release publishes the app and an installed copy updates itself | In progress (`odd/tasks/distribution.md`, `docs/RELEASING.md`) |
+| 10 | Distribution | GitHub Actions release of the ad-hoc signed app (zip, SHA-256, appcast), Sparkle updates; Developer ID and notarization ready behind secrets; no Homebrew cask (owner decision) | A tagged release publishes the app and an installed copy updates itself | Done, PR #7, releases v0.1.0 and v0.1.1, update checked by hand (`odd/tasks/distribution.md`, `docs/RELEASING.md`) |
 
 ## Carried over
 
