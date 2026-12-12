@@ -11,14 +11,14 @@ Objective: repository, project generation, modular package, domain model with ca
 - Assumption: no visual components beyond an app shell placeholder until Phase 7.
 
 ## Tasks
-- [x] T1 S1,S6 inline — repo bootstrap + tooling configs (commit pending: SSH signing passphrase)
-- [x] T2 S2,S3 inline — XcodeGen project + package skeleton building (xcodebuild BUILD SUCCEEDED; commit pending)
-- [x] T3 S4 inline (TDD) — Domain: ClipItem, Retention, History aggregate, dedup (RED: empty Domain target; GREEN: 17 tests; commit pending)
-- [ ] T4 S5 inline — CI workflow (written; unverified until first push)
+- [x] T1 S1,S6 inline — repo bootstrap + tooling configs (commit 42587d3)
+- [x] T2 S2,S3 inline — XcodeGen project + package skeleton building (xcodebuild BUILD SUCCEEDED; commit e7da6ec)
+- [x] T3 S4 inline (TDD) — Domain: ClipItem, Retention, History aggregate, dedup (RED: empty Domain target; GREEN: 17 tests; commit 8da0059)
+- [ ] T4 S5 inline — CI workflow (commit 264da7e; unverified until first push)
 
 ## Log
 - L1 (2026-12-12) User: "lo acepto asi" — accepting macOS 26+ minimum and App Sandbox off; proceed to Phase 4 per the initial brief (section 13 phase 4: "Arquitectura y fundamentos de la aplicación").
 - L2 (2026-12-12) User on logo.jpeg: "Eliminalo, fue el primer logo que tenia pensado, pero puedes eliminarlo" — moved to Trash, not committed.
 - L3 Evidence: swift test 17+1 passed; swiftlint --strict clean; swiftformat --lint clean; xcodebuild Debug BUILD SUCCEEDED; Info.plist LSUIElement=true, LSMinimumSystemVersion=26.0; no app-sandbox entitlement.
-- L4 Pending: Debug ad-hoc signature shows no hardened-runtime flag although ENABLE_HARDENED_RUNTIME=YES; verify with Developer ID signing in Phase 10. Bundle id `app.hypomnix.Hypomnix` is a placeholder until the user confirms an identifier. Commits blocked: git commit signing (ssh, ~/.ssh/github_sign) needs the key passphrase.
+- L4 Pending: Debug ad-hoc signature shows no hardened-runtime flag although ENABLE_HARDENED_RUNTIME=YES; verify with Developer ID signing in Phase 10. Bundle id `app.hypomnix.Hypomnix` is a placeholder until the user confirms an identifier. Commits unblocked after user loaded the signing key (2026-12-12).
 - Next: commit T1-T4, then Phase 5 (pasteboard monitor + in-memory store).
