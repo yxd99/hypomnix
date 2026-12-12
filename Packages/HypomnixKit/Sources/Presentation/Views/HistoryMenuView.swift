@@ -27,40 +27,48 @@ struct HistoryMenuContent: View {
     let onClose: () -> Void
     @Environment(\.staticRendering) private var staticRendering
     @FocusState private var listFocused: Bool
-    @State private var hoverPreviewTask: Task<Void, Never>?
     /// Owned here, not per row: when rows shift under a still pointer macOS sends no new hover event.
     @State private var hoveredID: UUID?
 
     private let rowHeight: CGFloat = 40
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                header
-                if model.showsCapacityBanner {
-                    CapacityBanner(
-                        message: model.capacityMessage,
-                        onRaiseLimit: onOpenSettings,
-                        onReviewCollection: { model.filter = .collection }
-                    )
-                    .padding(.horizontal, Space.large)
-                    .padding(.bottom, Space.medium)
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            if model.showsCapacityBanner {
+                CapacityBanner(
+                    message: model.capacityMessage,
+                    onRaiseLimit: onOpenSettings,
+                    onReviewCollection: { model.filter = .collection }
+                )
+                .padding(.horizontal, Space.large)
+                .padding(.bottom, Space.medium)
+            }
+            // The preview opens in place, growing from the center: the popover keeps its width,
+            // so macOS never re-centers it under the menu bar icon.
+            ZStack {
+                VStack(alignment: .leading, spacing: 0) {
+                    if model.isEmpty {
+                        EmptyStateView()
+                    } else {
+                        sectionHeader
+                        list
+                        footer
+                    }
                 }
-                if model.isEmpty {
-                    EmptyStateView()
-                } else {
-                    sectionHeader
-                    list
-                    footer
+                .opacity(previewed == nil ? 1 : 0)
+                .accessibilityHidden(previewed != nil)
+                if let (row, clip) = previewed {
+                    PreviewPane(row: row, clip: clip, onClose: { model.previewID = nil })
+                        .transition(
+                            reduceMotion ? .opacity : .scale(scale: 0.96, anchor: .center)
+                                .combined(with: .opacity)
+                        )
                 }
             }
-            .frame(width: Metrics.popoverWidth)
-            if let (row, clip) = previewed {
-                PreviewPane(row: row, clip: clip)
-                    .frame(width: Metrics.previewWidth)
-                    .transition(.opacity)
-            }
+            .frame(minHeight: previewed == nil ? nil : 320, alignment: .top)
         }
+        .frame(width: Metrics.popoverWidth)
         .background(theme.wall)
         .animation(Motion.gated(Motion.preview, reduceMotion: reduceMotion), value: model.previewID)
         .focusable()
@@ -69,13 +77,12 @@ struct HistoryMenuContent: View {
         .onAppear {
             listFocused = true
             hoveredID = nil
-            model.popoverOpened()
+            if !staticRendering { model.popoverOpened() }
         }
         .onChange(of: model.visibleRows.map(\.id)) {
             hoveredID = nil
-            hoverPreviewTask?.cancel()
         }
-        .onKeyPress(keys: [.upArrow, .downArrow, .return, .space, .delete, .deleteForward]) { handle($0) }
+        .onKeyPress(keys: [.upArrow, .downArrow, .return, .space, .escape, .delete, .deleteForward]) { handle($0) }
         .onKeyPress(characters: .init(charactersIn: "k10"), phases: .down) { press in
             guard press.modifiers.contains(.command) else { return .ignored }
             switch press.characters {
@@ -189,7 +196,6 @@ struct HistoryMenuContent: View {
                         .onTapGesture { copy(row.id) }
                         .onHover { hovering in
                             if hovering { hoveredID = row.id } else if hoveredID == row.id { hoveredID = nil }
-                            schedulePreview(row.id, hovering: hovering)
                         }
                         .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                     }
@@ -250,8 +256,11 @@ struct HistoryMenuContent: View {
 
     private func handle(_ press: KeyPress) -> KeyPress.Result {
         switch press.key {
-        case .upArrow: model.moveSelection(by: -1)
-        case .downArrow: model.moveSelection(by: 1)
+        case .upArrow: moveSelection(by: -1)
+        case .downArrow: moveSelection(by: 1)
+        case .escape:
+            guard model.previewID != nil else { return .ignored }
+            model.previewID = nil
         case .return:
             if let id = model.selection { copy(id) }
         case .space: model.togglePreview()
@@ -261,15 +270,10 @@ struct HistoryMenuContent: View {
         return .handled
     }
 
-    /// Resting on a row for 400 ms opens the preview.
-    private func schedulePreview(_ id: UUID, hovering: Bool) {
-        hoverPreviewTask?.cancel()
-        guard hovering else { return }
-        hoverPreviewTask = Task {
-            try? await Task.sleep(for: Motion.previewDelay)
-            guard !Task.isCancelled else { return }
-            model.previewID = id
-        }
+    /// With the preview open, arrows move through items and the preview follows.
+    private func moveSelection(by offset: Int) {
+        model.moveSelection(by: offset)
+        if model.previewID != nil { model.previewID = model.selection }
     }
 }
 

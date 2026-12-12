@@ -8,6 +8,7 @@ struct PreviewPane: View {
     @Environment(\.theme) private var theme
     let row: HistoryRow
     let clip: CapturedClip
+    let onClose: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.large) {
@@ -30,9 +31,14 @@ struct PreviewPane: View {
             .font(Typography.metadata)
             Spacer(minLength: 0)
         }
-        .padding(Space.large)
-        .padding(.top, Space.xxxlarge + Space.xlarge)
+        .padding(.horizontal, Space.large)
+        .padding(.bottom, Space.large)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(theme.wall)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onClose)
         .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape, onClose)
         .accessibilityLabel("Preview")
     }
 

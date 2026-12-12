@@ -77,6 +77,12 @@ struct SnapshotRenders {
         guard let directory = ProcessInfo.processInfo.environment["SNAPSHOT_DIR"] else { return }
         let states: [(String, HistoryViewModel)] = try [
             ("default", demoModel()), ("empty", demoModel(empty: true)), ("full", demoModel(full: true)),
+            ("preview", {
+                let model = try demoModel()
+                model.moveSelection(by: 1)
+                model.togglePreview()
+                return model
+            }()),
         ]
         for (name, model) in states {
             for scheme in [ColorScheme.light, .dark] {
@@ -84,6 +90,7 @@ struct SnapshotRenders {
                     .environment(\.theme, Theme.resolve(scheme))
                     .environment(\.colorScheme, scheme)
                     .environment(\.staticRendering, true)
+                    .transaction { $0.disablesAnimations = true }
                 let renderer = ImageRenderer(content: view)
                 renderer.scale = 2
                 let image = try #require(renderer.nsImage)
