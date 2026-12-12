@@ -16,34 +16,81 @@ enum Stone {
     static let s10 = 0xF7F4EC
 }
 
-/// Semantic colors. Bronze (`kept`) has one meaning only: an item is kept.
-public enum Palette {
-    public static let wall = dynamic(light: Stone.s9, dark: Stone.s1)
-    public static let label = dynamic(light: Stone.s10, dark: Stone.s2)
-    public static let labelHover = dynamic(light: 0xFBF9F4, dark: Stone.s3)
-    public static let textPrimary = dynamic(light: Stone.s1, dark: Stone.s9)
-    public static let textSecondary = dynamic(light: Stone.s5, dark: Stone.s6)
-    /// Increase Contrast moves hairlines one ramp step stronger.
-    public static let hairline = dynamic(light: Stone.s8, dark: Stone.s3, lightHigh: Stone.s7, darkHigh: Stone.s4)
-    public static let strong = dynamic(light: Stone.s7, dark: Stone.s4, lightHigh: Stone.s6, darkHigh: Stone.s5)
-    /// Bronze. Only on a label card, never on the light wall (4.00:1 there).
-    public static let kept = dynamic(light: 0x8A6630, dark: 0xC49A5C)
-    public static let destructive = dynamic(light: 0xA8452C, dark: 0xE07A5F)
-    public static let focus = Color(nsColor: .keyboardFocusIndicatorColor)
+/// Semantic colors resolved for one appearance (design proposal §3).
+/// Bronze (`kept`) has one meaning only: an item is kept. It never sits on the light wall.
+public struct Theme: Sendable, Equatable {
+    public let wall: Color
+    public let label: Color
+    public let labelHover: Color
+    public let textPrimary: Color
+    public let textSecondary: Color
+    public let hairline: Color
+    public let strong: Color
+    public let kept: Color
+    public let destructive: Color
+    public let focus = Color(nsColor: .keyboardFocusIndicatorColor)
 
-    static func dynamic(light: Int, dark: Int, lightHigh: Int? = nil, darkHigh: Int? = nil) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let match = appearance.bestMatch(from: [
-                .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
-            ])
-            let hex = switch match {
-            case .darkAqua: dark
-            case .accessibilityHighContrastAqua: lightHigh ?? light
-            case .accessibilityHighContrastDarkAqua: darkHigh ?? dark
-            default: light
-            }
-            return NSColor(hex: hex)
-        })
+    public static func resolve(_ scheme: ColorScheme, increasedContrast: Bool = false) -> Theme {
+        let dark = scheme == .dark
+        return Theme(
+            wall: rgb(dark ? Stone.s1 : Stone.s9),
+            label: rgb(dark ? Stone.s2 : Stone.s10),
+            labelHover: rgb(dark ? Stone.s3 : 0xFBF9F4),
+            textPrimary: rgb(dark ? Stone.s9 : Stone.s1),
+            textSecondary: rgb(dark ? Stone.s6 : Stone.s5),
+            // Increase Contrast moves hairlines one ramp step stronger.
+            hairline: rgb(dark ? (increasedContrast ? Stone.s4 : Stone.s3) : (increasedContrast ? Stone.s7 : Stone.s8)),
+            strong: rgb(dark ? (increasedContrast ? Stone.s5 : Stone.s4) : (increasedContrast ? Stone.s6 : Stone.s7)),
+            kept: rgb(dark ? 0xC49A5C : 0x8A6630),
+            destructive: rgb(dark ? 0xE07A5F : 0xA8452C)
+        )
+    }
+
+    static func rgb(_ hex: Int) -> Color {
+        Color(nsColor: NSColor(hex: hex))
+    }
+
+    private init(
+        wall: Color,
+        label: Color,
+        labelHover: Color,
+        textPrimary: Color,
+        textSecondary: Color,
+        hairline: Color,
+        strong: Color,
+        kept: Color,
+        destructive: Color
+    ) {
+        self.wall = wall
+        self.label = label
+        self.labelHover = labelHover
+        self.textPrimary = textPrimary
+        self.textSecondary = textSecondary
+        self.hairline = hairline
+        self.strong = strong
+        self.kept = kept
+        self.destructive = destructive
+    }
+}
+
+public extension EnvironmentValues {
+    @Entry var theme: Theme = .resolve(.light)
+}
+
+/// Resolves the theme from the current appearance and contrast setting for everything inside.
+struct ThemeRoot<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    let content: Content
+
+    var body: some View {
+        content.environment(\.theme, Theme.resolve(scheme, increasedContrast: contrast == .increased))
+    }
+}
+
+public extension View {
+    func themed() -> some View {
+        ThemeRoot(content: self)
     }
 }
 
