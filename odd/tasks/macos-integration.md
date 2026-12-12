@@ -12,12 +12,15 @@ Objective: native Settings window and macOS integration (launch at login, appear
 - S8 Notifications respect system permission: ask through UNUserNotificationCenter only when the user turns them on; never include clipboard content in a notification.
 
 ## Tasks
-- [ ] T1 S7 S3 S4: settings model (persisted preferences, applied to store capacity and capture policy) with tests. inline
-- [ ] T2 S3 S5: store operations: clear temporaries (exists), delete all kept, counts. inline
-- [ ] T3 S1-S6: Settings views and snapshots. inline
-- [ ] T4 S2 S8: launch at login, appearance, notifications wiring in the app. inline
+- [x] T1 S7 S3 S4: settings model (persisted preferences, applied to store capacity and capture policy) with tests. inline — 869ee5b
+- [x] T2 S3 S5: store operations: clear temporaries (exists), delete all kept, counts. inline — 869ee5b
+- [x] T3 S1-S6: Settings views and snapshots. inline — d75abad
+- [x] T4 S2 S8: launch at login, appearance, notifications wiring in the app. inline — 510bc0f (manual check pending)
 
 ## Log
 - L1 2026-12-12 user: "Comienza la fase 8 mejor tu pero agrega el brief y claude alli, para tener eso en el mismo PR"
 - L2 docs/BRIEF.md and CLAUDE.md committed first (a9d22a2).
 - L3 Open: no LICENSE file exists; About cannot link a license until the owner picks one.
+- L4 Evidence: 115 package tests pass (Preferences 3, storage round trip 1, delete-all-kept 2, Settings view model 5); lint strict clean; app builds and launches. Settings panes rendered through NSHostingView (ImageRenderer does not draw Form) in light and dark and checked against proposal §8.
+- L5 Assumptions: capacity range 5 to 200 (brief fixes only the default 25); clipboard access shows "System default" when `accessBehavior` is the system default; the stored file is `kept.sqlite` (proposal mock said collection.db); notifications carry counts only, never names or content; "Manage…" opens a Collection sheet inside Settings.
+- L6 Not verified by hand: launch at login with an ad-hoc signed Debug build (SMAppService may refuse it until Developer ID signing in phase 10), notification permission prompt, appearance switch, capacity change on a full table. AppEnvironment wiring has no unit tests (app target).
