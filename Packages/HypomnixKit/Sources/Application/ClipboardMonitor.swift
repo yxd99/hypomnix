@@ -22,27 +22,46 @@ public final class ClipboardMonitor {
 
     private let pasteboard: any PasteboardPort
     private let store: HistoryStore
+    private let activity: (any UserActivityPort)?
+    private let pollingPolicy: PollingPolicy
     private var lastChangeCount: Int
     private var ownChangeCount: Int?
     private var pollTask: Task<Void, Never>?
     private let logger = Logger(subsystem: "app.hypomnix", category: "capture")
 
-    public init(pasteboard: any PasteboardPort, store: HistoryStore, policy: CapturePolicy = CapturePolicy()) {
+    public init(
+        pasteboard: any PasteboardPort,
+        store: HistoryStore,
+        policy: CapturePolicy = CapturePolicy(),
+        activity: (any UserActivityPort)? = nil,
+        pollingPolicy: PollingPolicy = PollingPolicy()
+    ) {
         self.pasteboard = pasteboard
         self.store = store
         self.policy = policy
+        self.activity = activity
+        self.pollingPolicy = pollingPolicy
         // Whatever is on the pasteboard at launch was copied before Hypomnix ran: leave it alone.
         lastChangeCount = pasteboard.changeCount
     }
 
-    public func start(interval: Duration = .milliseconds(500)) {
+    public var isRunning: Bool { pollTask != nil }
+
+    /// Starts polling, checking once immediately. Call again after `stop()` to resume
+    /// (for example when the screens wake).
+    public func start() {
         guard pollTask == nil else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
-                await self?.poll()
-                try? await Task.sleep(for: interval)
+                guard let schedule = await self?.pollOnce() else { return }
+                try? await Task.sleep(for: schedule.interval, tolerance: schedule.tolerance)
             }
         }
+    }
+
+    private func pollOnce() async -> PollSchedule {
+        await poll()
+        return pollingPolicy.schedule(idleSeconds: activity?.idleSeconds ?? 0)
     }
 
     public func stop() {

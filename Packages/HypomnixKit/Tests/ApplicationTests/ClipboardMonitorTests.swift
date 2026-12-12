@@ -105,3 +105,26 @@ struct ClipboardMonitorTests {
         #expect(await store.items.isEmpty)
     }
 }
+
+@MainActor
+@Suite("ClipboardMonitor lifecycle")
+struct ClipboardMonitorLifecycleTests {
+    @Test("Start and stop are idempotent and report running state")
+    func startStop() {
+        let monitor = ClipboardMonitor(pasteboard: StubPasteboard(), store: HistoryStore())
+        #expect(!monitor.isRunning)
+        monitor.start()
+        monitor.start()
+        #expect(monitor.isRunning)
+        monitor.stop()
+        monitor.stop()
+        #expect(!monitor.isRunning)
+    }
+}
+
+@MainActor
+private final class StubPasteboard: PasteboardPort {
+    let changeCount = 0
+    func readSnapshot() -> PasteboardSnapshot { PasteboardSnapshot(changeCount: 0, items: []) }
+    func write(_: [String: Data]) -> Int { 0 }
+}
