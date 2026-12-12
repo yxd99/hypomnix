@@ -150,6 +150,33 @@ struct KeptPersistenceTests {
         #expect(try await store.keep(fresh) == AccessionNumber(8))
     }
 
+    @Test("Restore keeps one row per content: the lowest accession stays, the duplicate row is deleted")
+    func restoreDropsDuplicateRows() async throws {
+        let first = try ClipItem(
+            kind: .plainText,
+            contentHash: clip("same").contentHash,
+            capturedAt: base.addingTimeInterval(-10),
+            retention: .kept(AccessionNumber(2))
+        )
+        let duplicate = try ClipItem(
+            kind: .plainText,
+            contentHash: clip("same").contentHash,
+            capturedAt: base.addingTimeInterval(-100),
+            retention: .kept(AccessionNumber(5))
+        )
+        try await repository.seed(KeptRecord(item: first, clip: clip("same"), keptAt: base))
+        try await repository.seed(KeptRecord(item: duplicate, clip: clip("same"), keptAt: base))
+        let store = HistoryStore(repository: repository, now: { base })
+
+        let summary = try await store.restore()
+
+        #expect(summary == RestoreSummary(restored: 1, unreadable: 0))
+        let items = await store.items
+        #expect(items.map(\.id) == [first.id])
+        #expect(items.first?.capturedAt == first.capturedAt)
+        #expect(await repository.records.keys.sorted() == [first.id])
+    }
+
     @Test("Keep is refused until kept items were restored")
     func keepBeforeRestore() async throws {
         let store = HistoryStore(repository: repository, now: { base })

@@ -81,13 +81,20 @@ public actor HistoryStore {
         } catch {
             throw .storageFailed
         }
-        let highestRestored = snapshot.records.compactMap { record -> Int? in
-            if case let .kept(number) = record.item.retention { return number.value }
-            return nil
-        }.max() ?? 0
+        let highestRestored = snapshot.records.map { Self.accession(of: $0) }.max() ?? 0
         highestAccession = max(highestAccession, snapshot.highestAccession, highestRestored)
+        // One row per content: the first kept (lowest accession) stays, later duplicates are deleted.
+        var seen: Set<ContentHash> = []
+        var unique: [KeptRecord] = []
+        for record in snapshot.records.sorted(by: { Self.accession(of: $0) < Self.accession(of: $1) }) {
+            if seen.insert(record.item.contentHash).inserted {
+                unique.append(record)
+            } else {
+                try? await repository.delete(record.item.id)
+            }
+        }
         var restored = 0
-        for record in snapshot.records.sorted(by: { $0.item.capturedAt < $1.item.capturedAt }) {
+        for record in unique.sorted(by: { $0.item.capturedAt < $1.item.capturedAt }) {
             if case .added = history.insert(record.item) {
                 payloads[record.item.id] = record.clip
                 restored += 1
@@ -214,6 +221,11 @@ public actor HistoryStore {
         subscribers[id] = continuation
         continuation.yield(snapshot)
         return stream
+    }
+
+    private static func accession(of record: KeptRecord) -> Int {
+        if case let .kept(number) = record.item.retention { return number.value }
+        return 0
     }
 
     private func begin(_ id: UUID) throws(StoreError) {
