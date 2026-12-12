@@ -101,13 +101,20 @@ public actor SQLiteKeptRepository: KeptRepository {
         let statement = try prepare("SELECT id, accession, kind, captured_at, kept_at, sealed FROM kept_items")
         defer { sqlite3_finalize(statement) }
         var records: [KeptRecord] = []
+        var stale: [KeptRecord] = []
         var unreadable = 0
         while sqlite3_step(statement) == SQLITE_ROW {
-            guard let record = decode(statement) else {
+            guard let (record, isStale) = decode(statement) else {
                 unreadable += 1
                 continue
             }
             records.append(record)
+            if isStale { stale.append(record) }
+        }
+        sqlite3_reset(statement)
+        // Re-seal rows whose bookmarks macOS reported as stale, so they keep resolving.
+        for record in stale {
+            try? save(record)
         }
         return try KeptSnapshot(records: records, highestAccession: highestAccession(), unreadableCount: unreadable)
     }
@@ -159,7 +166,7 @@ public actor SQLiteKeptRepository: KeptRepository {
         }
     }
 
-    private func decode(_ statement: OpaquePointer) -> KeptRecord? {
+    private func decode(_ statement: OpaquePointer) -> (KeptRecord, stale: Bool)? {
         guard let idText = sqlite3_column_text(statement, 0), let id = UUID(uuidString: String(cString: idText)),
               let kindText = sqlite3_column_text(statement, 2),
               let blob = sqlite3_column_blob(statement, 5) else { return nil }
@@ -175,7 +182,7 @@ public actor SQLiteKeptRepository: KeptRepository {
               let kind = ClipKind(rawValue: payload.kind), kind.rawValue == row.kind else { return nil }
 
         var representations = payload.representations
-        let urls = resolveFiles(payload)
+        let (urls, stale) = resolveFiles(payload)
         if let first = urls.first {
             representations[PasteboardType.fileURL] = Data(first.absoluteString.utf8)
         }
@@ -193,18 +200,21 @@ public actor SQLiteKeptRepository: KeptRepository {
             capturedAt: Date(timeIntervalSince1970: row.capturedAt),
             retention: .kept(AccessionNumber(row.accession))
         )
-        return KeptRecord(item: item, clip: clip, keptAt: Date(timeIntervalSince1970: row.keptAt))
+        return (KeptRecord(item: item, clip: clip, keptAt: Date(timeIntervalSince1970: row.keptAt)), stale)
     }
 
     /// Current location of each kept file; the last known URL when a bookmark cannot be resolved.
-    private func resolveFiles(_ payload: SealedPayload) -> [URL] {
-        payload.fileURLs.enumerated().compactMap { index, stored in
+    private func resolveFiles(_ payload: SealedPayload) -> ([URL], stale: Bool) {
+        var stale = false
+        let urls = payload.fileURLs.enumerated().compactMap { index, stored -> URL? in
             let bookmark = index < payload.bookmarks.count ? payload.bookmarks[index] : Data()
             if !bookmark.isEmpty, let resolved = bookmarker.resolve(bookmark) {
+                if resolved.refreshed != nil || resolved.url.absoluteString != stored { stale = true }
                 return resolved.url
             }
             return URL(string: stored)
         }
+        return (urls, stale)
     }
 
     private func highestAccession() throws -> Int {
