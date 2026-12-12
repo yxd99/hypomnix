@@ -26,8 +26,8 @@ Objective: security audit, fixes for every carried-over advisory and bug, CPU an
 - [x] T8 S8: re-copied kept order. inline — see L13
 - [x] T9 S9: multi-file re-copy. inline — see L14
 - [x] T10 S10: Instruments measurements. inline — see L15
-- [ ] T11 S11: optimizations justified by T10. inline
-- [ ] T12 S12: manual checklist doc. inline
+- [x] T11 S11: optimizations justified by T10. inline — none justified (L16)
+- [x] T12 S12: manual checklist doc. inline — docs/MANUAL-CHECKLIST.md (L16)
 
 ## Log
 - L1 2026-12-12 user: "comienza la fase 9"
@@ -45,3 +45,4 @@ Objective: security audit, fixes for every carried-over advisory and bug, CPU an
 - L13 T8 evidence: HistoryStore.promote and a re-capture of a kept item's content now re-seal its row with the new copy date and the original kept date (kept dates held in memory from restore and keep); best effort, skipped while another write for the item is in progress. capture and promote became async (all callers already awaited). RED: 2 failed expectations; GREEN: 136 package tests, lint clean, app builds.
 - L14 T9 evidence: PasteboardPort.write takes a list of items; re-copying a file reference with several files writes one fileURL item per file (origin marker on the first item), as Finder does; other kinds still write one item. RED: only the first URL written; GREEN: 138 package tests (new monitor and SystemPasteboard tests), lint clean, app builds.
 - L15 2026-12-12 user: "si, corre las mediciones ahora". T10 evidence (Release build at 021b05b, Apple silicon, macOS 26; another Hypomnix instance from an earlier session was running and also saw the synthetic copies). Load: a compiled generator wrote one synthetic item per second for 120 s (60 texts from 200 B to 1 MB, 30 noise PNGs of 256x256, 1024x768 and 3000x2000, 30 file references of 1-3 files), about 233 MB of text and image bytes. Idle: footprint 18-22 MB, CPU time +0.03 s over 100 s. Under load: footprint rises to a plateau of 86-103 MB (phys_footprint_peak 121 MB), consistent with the 64 MiB temporary budget plus the idle baseline; after load it stays at the plateau (temporary items are kept up to the budget) and CPU returns to idle. CPU under load: 0.49 s over 120 s in run 3 (ps), matching the Time Profiler trace (595 running samples at 1 ms); hottest frames AccelerateCrypto_SHA256_compress (content hash, 19%), _platform_memmove (pasteboard copies, 16%), SystemPasteboard.readSnapshot. Run 1 showed 12.6 s CPU, almost all in one 40 s window; not reproduced in runs 2 and 3, cause not identified. leaks: 0 leaks for 0 total leaked bytes. Scripts and trace kept outside the repo in the session scratchpad.
+- L16 2026-12-12 user: "Dejemos asi" (keep the 64 MiB temporary budget). T11: no optimization; CPU shows no hotspot beyond the content hash and pasteboard copies, and memory under load is the chosen budget. T12: docs/MANUAL-CHECKLIST.md written (keyboard, accessibility, settings, phase 9 fixes, memory and CPU reference numbers); its checks are for the owner to run.
