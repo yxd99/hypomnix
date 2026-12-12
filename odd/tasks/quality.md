@@ -20,7 +20,7 @@ Objective: security audit, fixes for every carried-over advisory and bug, CPU an
 - [x] T2 S2: fix audit findings. inline — memory findings F-ab23b9923f, F-b15990a454, F-d4e4363a7f fixed (see L5); CI finding X-da0babc7c8 moved to phase 10 (L6)
 - [x] T3 S3: A3. inline — d90b4a7
 - [x] T4 S4: A5 key migration (high risk: stored data, Keychain; independent verifier). inline — aa82f8a + follow-up, verifier PASS (L9)
-- [ ] T5 S5: A6. inline (high risk: security) — implemented, verifier pending (L11)
+- [x] T5 S5: A6. inline (high risk: security) — 121af78, verifier PASS (L12)
 - [x] T6 S6: A7. inline — see L7
 - [x] T7 S7: A8. inline — see L7
 - [ ] T8 S8: re-copied kept order. inline
@@ -41,3 +41,4 @@ Objective: security audit, fixes for every carried-over advisory and bug, CPU an
 - L9 Independent verifier (T4): PASS, no blockers, 5 of 5 checks. Advisory fixed: a failed login keychain read was swallowed (`try?`) and could make a new key; it now fails the launch instead (RED: new key made; GREEN: 133 package tests, lint clean). Remaining advisories, not fixed: no tests for a non-entitlement data protection read error, malformed login data, or the duplicate-item race between two launches (all reviewed safe by reading).
 - L10 2026-12-12 user: "si, vamos con la opción 1" (A6: authenticate the highest-number counter and document the replay limit; no Keychain anti-rollback counter).
 - L11 T5 evidence: the counter is tagged with HMAC-SHA256 (key derived from the storage key with HKDF, info "hypomnix.meta.v1") in a new table meta_tags; a missing or invalid tag makes the counter 0, and loadAll returns the max of the verified counter and the authenticated rows. No legacy path for untagged stores: the app was never distributed. Replay limit documented in SECURITY.md (Known limits). RED: edited counter returned 999; GREEN: 134 package tests, lint clean.
+- L12 Independent verifier (T5): PASS, 5 of 5 checks, 10 SQLite repository tests pass. Advisories, both accepted: a tampered counter plus a deleted top row lets that deleted number be reused (the documented replay limit, L10); a store from before 121af78 has no tag, so its counter reads 0 until the next keep (no distributed store exists).
