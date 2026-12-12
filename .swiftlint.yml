@@ -21,3 +21,7 @@ custom_rules:
     regex: "\\bprint\\("
     message: "Use os.Logger with privacy annotations; never log clipboard content."
     severity: error
+
+# SwiftFormat owns comma style (it adds trailing commas to multi-line literals).
+disabled_rules:
+  - trailing_comma
