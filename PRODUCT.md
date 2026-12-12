@@ -40,7 +40,7 @@ Invoked many times a day from the menu bar, usually mid-task in another app. Qui
 - Settings window sections: General, History, Content, Privacy & Security, About.
 - Must respect macOS privacy controls and permission prompts; never circumvent them.
 - Must not capture its own pasteboard writes; avoid duplicates; honor concealed/transient pasteboard markers.
-- Distribution: Developer ID signed, Hardened Runtime, notarized, GitHub Releases with SHA-256, own Homebrew tap (cask).
+- Distribution: GitHub Releases with SHA-256, built by GitHub Actions, Hardened Runtime; ad-hoc signed and not notarized until there is a Developer ID; in-app updates with Sparkle 2, asked on the second launch; no Homebrew cask (decided 2026-12-12). Bundle id `dev.yesidhernandez.Hypomnix`.
 - Minimum macOS: 26 (decided 2026-12-12).
 - App Sandbox: off; Hardened Runtime only (decided 2026-12-12).
 

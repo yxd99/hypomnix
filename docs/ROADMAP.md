@@ -30,12 +30,12 @@ The ten phases come from section 13 of the product brief. This file is the durab
 | 7 | Native interface | Menu bar popover and its states | Parity with the approved design; keyboard and VoiceOver | In review, PR #4 (`odd/tasks/native-ui.md`) |
 | 8 | macOS integration | Settings window, launch at login (SMAppService), notifications | Every settings section works | In progress (`odd/tasks/macos-integration.md`) |
 | 9 | Quality | Security audit, Instruments measurements | No serious findings; CPU and memory use measured | Done on branch, manual checklist passed (`odd/tasks/quality.md`, `docs/MANUAL-CHECKLIST.md`) |
-| 10 | Distribution | Developer ID signing, notarization, cask in the owner's tap, GitHub Actions | `brew install --cask hypomnix` works | Not started |
+| 10 | Distribution | GitHub Actions release of the ad-hoc signed app (zip, SHA-256, appcast), Sparkle updates; Developer ID and notarization ready behind secrets; no Homebrew cask (owner decision) | A tagged release publishes the app and an installed copy updates itself | In progress (`odd/tasks/distribution.md`, `docs/RELEASING.md`) |
 
 ## Carried over
 
-- Phase 4: the Debug ad-hoc signature shows no hardened-runtime flag; verify with Developer ID signing in phase 10. The bundle id `app.hypomnix.Hypomnix` is a placeholder until the owner confirms it.
+- Phase 4: Release builds now carry the hardened-runtime flag (`flags=0x10002(adhoc,runtime)`); Developer ID signing waits for a membership. Bundle id confirmed as `dev.yesidhernandez.Hypomnix` (phase 10).
 - Phase 6: open verifier advisories A3 and A5 to A8 (`odd/tasks/kept-persistence.md`).
 - Phase 7: keyboard, keep animation, VoiceOver and Increase Contrast not yet checked by hand; keep and release use SF Symbols stand-ins; a re-copied kept item returns to its first-copy order after relaunch; re-copying several files writes only the first URL.
-- &
-- Licensing: PolyForm Noncommercial 1.0.0. Phase 10 must ship `LICENSE.md` (with its Required Notice) inside the app bundle and the cask.
+- Phase 9: X-da0babc7c8 (CI installed Homebrew tools unpinned) fixed in phase 10 by `scripts/install-tools.sh` (fixed versions, SHA-256 checked).
+- Licensing: PolyForm Noncommercial 1.0.0. Phase 10 must ship `LICENSE.md` (with its Required Notice) inside the app bundle and the cask. Phase 10: bundled in `Contents/Resources` and attached to every release; no cask.
