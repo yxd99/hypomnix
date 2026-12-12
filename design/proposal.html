@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hypomnix — Design Proposal v1</title>
+<style>
+/* ---------- Tokens (mirror of the proposed Swift asset catalog) ---------- */
+:root{
+  --s0:#0C1220;--s1:#141C2E;--s2:#1E2840;--s3:#2A3552;--s4:#3E4862;--s5:#555D73;
+  --s6:#8E95A6;--s7:#B8B6AE;--s8:#D3CCBC;--s9:#E6E1D5;--s10:#F7F4EC;
+  --bronze-l:#8A6630;--bronze-d:#C49A5C;--terra-l:#A8452C;--terra-d:#E07A5F;
+  --focus:#2F6FEB;
+  --doc-bg:#EFECE4;--doc-ink:#141C2E;--doc-muted:#555D73;
+}
+.light{--wall:var(--s9);--label:var(--s10);--label-hover:#FBF9F4;--text:var(--s1);--muted:var(--s5);--line:var(--s8);--line-strong:var(--s7);--bronze:var(--bronze-l);--terra:var(--terra-l);--chrome:#ECEAE4}
+.dark{--wall:var(--s1);--label:var(--s2);--label-hover:var(--s3);--text:var(--s9);--muted:var(--s6);--line:var(--s3);--line-strong:var(--s4);--bronze:var(--bronze-d);--terra:var(--terra-d);--chrome:#232A3C}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--doc-bg);color:var(--doc-ink)}
+body{font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+::selection{background:#C49A5C55}
+a{color:var(--bronze-l);text-underline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 40px}
+header.top{padding:72px 0 40px;border-bottom:1px solid #D3CCBC}
+header.top .wm{height:34px;color:var(--s1)}
+header.top p.tag{font:500 20px/1.3 -apple-system,BlinkMacSystemFont,system-ui;margin-top:20px;color:var(--s1)}
+header.top p.meta{color:var(--doc-muted);margin-top:8px;font-size:13px}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:28px;font-size:13px}
+nav.toc a{color:var(--doc-muted);text-decoration:none}
+nav.toc a:hover{color:var(--s1)}
+section{padding:64px 0 24px;border-bottom:1px solid #DDD7C9}
+h2{font:600 28px/1.15 -apple-system,BlinkMacSystemFont,system-ui,"SF Pro Display";letter-spacing:-.01em;margin-bottom:12px}
+h3{font:600 17px/1.3 -apple-system,BlinkMacSystemFont,system-ui;margin:36px 0 10px}
+p.lead{max-width:68ch;color:#2A3552;font-size:16px}
+p,li{max-width:70ch}
+ul.plain{margin:10px 0 0 18px}
+ul.plain li{margin:4px 0}
+.note{font-size:13px;color:var(--doc-muted);margin-top:10px;max-width:80ch}
+.tagc{display:inline-block;font:600 10px/1 -apple-system,BlinkMacSystemFont,system-ui;letter-spacing:.08em;text-transform:uppercase;padding:4px 7px;border-radius:4px;vertical-align:middle;margin-left:8px}
+.tagc.concept{background:#E3DCCB;color:#5B4A2A}
+.tagc.ships{background:#DCE3EF;color:#1E2840}
+.grid{display:grid;gap:28px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cap{font-size:12px;color:var(--doc-muted);margin-top:10px}
+.cap b{color:var(--s1);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:12px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #DDD7C9;vertical-align:top}
+th{font-weight:600;color:var(--doc-muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+td code,p code,li code{font:12px ui-monospace,"SF Mono",Menlo,monospace;background:#E5E0D3;padding:1px 5px;border-radius:4px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid #0002}
+.stage{border-radius:14px;padding:34px;display:flex;justify-content:center;align-items:flex-start;gap:28px;flex-wrap:wrap}
+.stage.desk-l{background:linear-gradient(160deg,#B9C2CF,#8F9AAB)}
+.stage.desk-d{background:linear-gradient(160deg,#2B3140,#151923)}
+
+/* ---------- Mark ---------- */
+.wm{aspect-ratio:350/54;width:auto;overflow:visible;--wm-acc:var(--bronze-l)}
+
+.dark .wm,.dark.wm{--wm-acc:var(--bronze-d)}
+
+/* ---------- Popover (menu bar window) ---------- */
+.pop{width:340px;border-radius:12px;background:var(--wall);color:var(--text);font:13px/1.35 -apple-system,BlinkMacSystemFont,system-ui,"SF Pro Text";box-shadow:0 0 0 .5px #0006,0 18px 44px #0005;overflow:hidden;position:relative}
+.pop .hd{display:flex;justify-content:space-between;align-items:center;padding:13px 14px 8px}
+.pop .hd .wm{height:13px;color:var(--text)}
+
+.ib{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:var(--muted)}
+.ib:hover{background:var(--label)}
+.ic{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.sec{font:600 10px/1 -apple-system,BlinkMacSystemFont,system-ui;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:8px 14px 6px;display:flex;justify-content:space-between}
+.sec span:last-child{letter-spacing:.02em;text-transform:none;font-weight:500;font-variant-numeric:tabular-nums}
+.list{padding:0 8px 6px}
+.it{display:grid;grid-template-columns:20px 1fr auto;gap:9px;align-items:center;background:var(--label);border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin:4px 0;min-height:36px;position:relative}
+.it .ty{color:var(--muted);display:grid;place-items:center}
+.it .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .tx small{display:block;color:var(--muted);font-size:11px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .mt{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.it .acc{font:600 10.5px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.04em;color:var(--bronze)}
+.it.kept{border-color:var(--bronze)}
+.it.hover{background:var(--label-hover);border-color:var(--line-strong)}
+.it.pressed{background:var(--label-hover);transform:scale(.985)}
+.it.focused{box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 55%,transparent);border-color:var(--focus)}
+.it.selected{border-color:var(--text);box-shadow:0 1px 2px #0003}
+.it.disabled{opacity:.48}
+.it .acts{display:flex;gap:2px;align-items:center}
+.it .acts .gap{width:12px}
+.it .acts .ib.del{color:var(--terra)}
+.it .acts .ib.on{color:var(--bronze)}
+.thumb{width:20px;height:20px;border-radius:3px;background:linear-gradient(135deg,#6E86A8,#C9B48A);border:1px solid var(--line)}
+.more{font-size:11px;color:var(--muted);text-align:center;padding:9px 0 11px;border-top:1px solid var(--line)}
+.ft{display:flex;justify-content:space-between;align-items:center;padding:8px 14px 10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.kbd{font:11px ui-monospace,"SF Mono",Menlo,monospace;border:1px solid var(--line-strong);border-radius:4px;padding:0 4px;margin-left:3px}
+.banner{margin:2px 8px 6px;border:1px solid var(--line-strong);border-radius:6px;padding:9px 10px;font-size:12px;background:var(--label)}
+.banner b{display:block;font-weight:600;margin-bottom:2px}
+.banner .row{display:flex;gap:8px;margin-top:8px}
+.btn{font:500 12px/1 -apple-system,BlinkMacSystemFont,system-ui;border:1px solid var(--line-strong);border-radius:5px;padding:5px 9px;background:var(--wall);color:var(--text);white-space:nowrap}
+.btn.primary{background:var(--text);color:var(--wall);border-color:var(--text)}
+.btn.danger{color:var(--terra);border-color:var(--terra)}
+.empty{padding:34px 24px 38px;text-align:center}
+.empty .card{width:132px;height:78px;margin:0 auto 18px;border:1px dashed var(--line-strong);border-radius:6px;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:0 18px}
+.empty .card i{display:block;height:5px;border-radius:3px;background:var(--line)}
+.empty .card i:nth-child(2){width:62%}
+.empty h4{font:600 15px/1.3 -apple-system,BlinkMacSystemFont,system-ui;color:var(--text)}
+.empty p{font-size:12px;color:var(--muted);margin:6px auto 0;max-width:30ch}
+.preview{width:260px;border-radius:10px;background:var(--wall);color:var(--text);box-shadow:0 0 0 .5px #0006,0 14px 36px #0005;padding:12px;font-size:12px}
+.preview .img{height:150px;border-radius:6px;background:linear-gradient(135deg,#6E86A8,#A9B9CF 45%,#C9B48A);border:1px solid var(--line)}
+.preview dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin-top:10px;color:var(--muted);font-size:11px}
+.preview dd{color:var(--text);font-variant-numeric:tabular-nums}
+.preview pre{font:12px/1.45 -apple-system,BlinkMacSystemFont,system-ui;white-space:pre-wrap;max-height:150px;overflow:hidden;background:var(--label);border:1px solid var(--line);border-radius:6px;padding:9px}
+.seq .it{width:300px}
+.half{opacity:.5;letter-spacing:.3em}
+
+/* ---------- Settings window ---------- */
+.win{width:520px;max-width:100%;border-radius:12px;background:var(--chrome);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,system-ui;box-shadow:0 0 0 .5px #0007,0 22px 50px #0005;overflow:hidden}
+.win .tb{display:flex;align-items:center;gap:8px;padding:10px 12px 0;position:relative}
+.dots{display:flex;gap:8px;position:absolute;left:14px;top:12px}
+.dots i{width:12px;height:12px;border-radius:50%;background:#FF5F57}.dots i:nth-child(2){background:#FEBC2E}.dots i:nth-child(3){background:#28C840}
+.win .title{width:100%;text-align:center;font-weight:600;font-size:13px;padding-top:1px}
+.tabs{display:flex;justify-content:center;gap:4px;padding:10px 0 8px;border-bottom:1px solid var(--line)}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--muted);padding:5px 9px;border-radius:6px;min-width:64px}
+.tab .ic{width:20px;height:20px}
+.tab.on{background:color-mix(in srgb,var(--text) 9%,transparent);color:var(--text)}
+.pane{padding:18px 22px 22px}
+.grp{background:var(--label);border:1px solid var(--line);border-radius:8px;margin-bottom:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .l small{display:block;color:var(--muted);font-size:11px;margin-top:2px;max-width:46ch}
+.tg{width:32px;height:19px;border-radius:10px;background:var(--line-strong);position:relative;flex:none}
+.tg::after{content:"";position:absolute;width:15px;height:15px;border-radius:50%;background:#fff;top:2px;left:2px;box-shadow:0 1px 2px #0004}
+.tg.on{background:var(--focus)}.tg.on::after{left:15px}
+.seg{display:flex;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden;font-size:12px}
+.seg span{padding:3px 10px}.seg span.on{background:var(--text);color:var(--wall)}
+.step{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.step b{min-width:28px;text-align:right;font-weight:600}
+.step svg{width:14px;height:22px;border:1px solid var(--line-strong);border-radius:5px;stroke:currentColor;fill:none;stroke-width:1.4}
+.slots{display:grid;grid-template-columns:repeat(25,1fr);gap:3px;margin-top:10px}
+.slots i{height:16px;border-radius:2px;border:1px solid var(--line-strong)}
+.slots i.k{border-color:var(--bronze);background:color-mix(in srgb,var(--bronze) 22%,transparent)}
+.slots i.t{background:var(--line-strong)}
+.legend{display:flex;gap:14px;font-size:11px;color:var(--muted);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid var(--line-strong)}
+.legend .k::before{border-color:var(--bronze);background:color-mix(in srgb,var(--bronze) 22%,transparent)}
+.legend .t::before{background:var(--line-strong)}
+.ok{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.ok::before{content:"";width:8px;height:8px;border-radius:50%;background:#3C9A5F}
+.path{font:11px ui-monospace,"SF Mono",Menlo,monospace;color:var(--muted)}
+.about{text-align:center;padding:26px 22px 28px}
+.about .wm{height:20px;color:var(--text);margin:16px 0 8px}
+.about p{margin:0 auto}
+
+/* ---------- Alert ---------- */
+.alert{width:290px;border-radius:12px;background:var(--chrome);color:var(--text);padding:20px 18px 16px;text-align:center;font-size:12px;box-shadow:0 0 0 .5px #0007,0 22px 50px #0006}
+.alert .appi{width:56px;height:56px;margin:0 auto 12px;display:block}
+.alert h4{font:600 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui;margin-bottom:6px}
+.alert p{color:var(--muted);margin:0 auto}
+.alert .btns{display:flex;flex-direction:column;gap:7px;margin-top:16px}
+.alert .btns span{display:block;padding:6px;border-radius:6px;background:color-mix(in srgb,var(--text) 10%,transparent);font-weight:500;font-size:13px}
+.alert .btns span.d{background:#D93A2F;color:#fff}
+
+/* ---------- Boards ---------- */
+.iconboard{display:flex;gap:26px;align-items:flex-end;flex-wrap:wrap}
+.iconboard figure{text-align:center}
+.iconboard figcaption{font-size:11px;color:var(--doc-muted);margin-top:8px}
+.symrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:12px}
+.sym{display:flex;gap:10px;align-items:center;background:#F7F4EC;border:1px solid #DDD7C9;border-radius:8px;padding:10px;font-size:12px}
+.sym .ic{width:20px;height:20px;color:var(--s1);flex:none}
+.sym code{font-size:10.5px;background:none;padding:0;color:var(--doc-muted)}
+.ramp{display:grid;grid-template-columns:repeat(11,1fr);border-radius:8px;overflow:hidden;margin-top:12px}
+.ramp div{height:70px;padding:8px;font:10px ui-monospace,"SF Mono",Menlo,monospace;display:flex;flex-direction:column;justify-content:flex-end}
+.typespec div{display:grid;grid-template-columns:220px 1fr 260px;gap:16px;align-items:baseline;padding:12px 0;border-bottom:1px solid #DDD7C9}
+.typespec small{color:var(--doc-muted);font-size:12px}
+@media (prefers-reduced-motion:no-preference){
+  .live .stamp{animation:stamp 2.6s cubic-bezier(.16,1,.3,1) infinite}
+  .live .it{animation:frame 2.6s cubic-bezier(.16,1,.3,1) infinite}
+}
+@keyframes stamp{0%,30%{opacity:0;letter-spacing:.4em}36%{opacity:1;letter-spacing:.04em}100%{opacity:1}}
+@keyframes frame{0%,30%{border-color:var(--line)}42%,100%{border-color:var(--bronze)}}
+@media (max-width:900px){.g2,.g3{grid-template-columns:1fr}.typespec div{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- Shared SVG symbols: stand-ins drawn to mirror the named SF Symbols; the app uses the real SF Symbols. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-text" viewBox="0 0 16 16"><path d="M3 4h10M3 7h10M3 10h7M3 13h5"/></symbol>
+    <symbol id="i-rich" viewBox="0 0 16 16"><path d="M3 13 6.5 3h1L11 13M4.4 9.5h5.2M12 8v5"/></symbol>
+    <symbol id="i-html" viewBox="0 0 16 16"><path d="M5.5 4 2 8l3.5 4M10.5 4 14 8l-3.5 4M9 3 7 13"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m2.5 11.5 3.5-3.5 3 3 2-2 2.5 2.5"/><circle cx="10.5" cy="6" r="1"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 2h5l3 3v9H4z M9 2v3h3"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8M9 7a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8"/></symbol>
+    <symbol id="i-missing" viewBox="0 0 16 16"><path d="M4 2h5l3 3v9H4z" stroke-dasharray="2 2"/><path d="M7 7.2a1.2 1.2 0 1 1 1.6 1.1c-.4.2-.6.5-.6.9M8 11.2v.1"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H10"/></symbol>
+    <symbol id="i-keep" viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="8" rx="1.2"/><path d="M5 8h3M10.5 6.5v3M9 8h3"/></symbol>
+    <symbol id="i-kept" viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="8" rx="1.2" fill="currentColor" fill-opacity=".22"/><path d="M5 8h6"/></symbol>
+    <symbol id="i-unkeep" viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="8" rx="1.2"/><path d="M2 14 14 2"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9"/></symbol>
+    <symbol id="i-general" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></symbol>
+    <symbol id="i-history" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="4" rx="1"/><rect x="3" y="10" width="14" height="4" rx="1"/><path d="M5 17h10"/></symbol>
+    <symbol id="i-content" viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><path d="M11 13h6M11 16h4"/></symbol>
+    <symbol id="i-privacy" viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9M10 12v2"/></symbol>
+    <symbol id="i-about" viewBox="0 0 20 20"><rect x="3" y="5.5" width="14" height="9" rx="1.5"/><path d="M7.5 8v4M12.5 8v4M7.5 10h5"/></symbol>
+    <!-- Wordmark: monoline inscriptional capitals on a 48-unit cap height; the H crossbar is the accession bronze -->
+    <symbol id="wordmark" viewBox="-3 -3 350 54" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M0 0V48M32 0V48"/><path style="stroke:var(--wm-acc)" d="M0 24H32"/>
+      <path d="M46 0L62 24L78 0M62 24V48"/>
+      <path d="M92 48V0H110a12 12 0 0 1 0 24H92"/>
+      <circle cx="160" cy="24" r="24"/>
+      <path d="M198 48V0L218 36L238 0V48"/>
+      <path d="M252 48V0L284 48V0"/>
+      <path d="M298 0V48"/>
+      <path d="M312 0L344 48M344 0L312 48"/>
+    </symbol>
+    <symbol id="appicon" viewBox="0 0 1024 1024">
+      <rect x="100" y="100" width="824" height="824" rx="185" fill="#141C2E"/>
+      <rect x="232" y="352" width="560" height="340" rx="34" fill="#F7F4EC"/>
+      <rect x="258" y="378" width="508" height="288" rx="20" fill="none" stroke="#B8935A" stroke-width="14"/>
+      <path d="M440 450V594M584 450V594" stroke="#141C2E" stroke-width="34" fill="none"/>
+      <path d="M440 522H584" stroke="#B8935A" stroke-width="34"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <svg class="wm" viewBox="-3 -3 350 54" role="img" aria-label="Hypomnix"><use href="#wordmark"/></svg>
+    <p class="tag">Your memory, within reach.</p>
+    <p class="meta">Design proposal v1 · direction “Museum label” · for approval before any interface code. Colours and sizes are proposed values, not yet shipped.</p>
+    <nav class="toc">
+      <a href="#concept">1 Concept</a><a href="#mark">2 Logo &amp; icon</a><a href="#tokens">3 Tokens</a><a href="#type">4 Type</a>
+      <a href="#icons">5 Iconography</a><a href="#surfaces">6 Surfaces</a><a href="#menu">7 Menu bar</a><a href="#settings">8 Settings</a>
+      <a href="#components">9 Components</a><a href="#motion">10 Motion</a><a href="#a11y">11 Accessibility</a><a href="#swift">12 SwiftUI &amp; AppKit</a><a href="#legend">13 Concept vs shipped</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="concept">
+  <h2>1 · Concept</h2>
+  <p class="lead">The clipboard is a museum’s examination table. Whatever you copy lies on the table, unnumbered, until you close the app; then it is gone. When something is worth keeping, you <em>accession</em> it: it receives a permanent number and a bronze frame, and it stays in the collection.</p>
+  <h3>Why “Hypomnix”</h3>
+  <p>From <em>hypomnēmata</em>: the personal notebooks in which Greeks deliberately wrote down what was worth returning to. Not an archive of everything, but a record of what you chose. That is the product’s rule: remembering is a decision.</p>
+  <h3>How the myth stays subtle</h3>
+  <ul class="plain">
+    <li>No columns, marble textures, laurels or gods. The classical reference lives in the <b>ritual</b> (accessioning) and the <b>materials</b> of a classical gallery: wall colour, ivory label card, bronze.</li>
+    <li>Night blue and limestone are the walls of a Greek gallery at night and by day. Bronze is the only accent and it means one thing: kept.</li>
+    <li>Terracotta appears only where something is about to be destroyed. Violet from the original brief is left out: a quiet tool reads better with one accent than with four.</li>
+  </ul>
+</section>
+
+<section id="mark">
+  <h2>2 · Logo, isotype &amp; app icon <span class="tagc concept">Concept</span></h2>
+  <p class="lead">The wordmark is drawn, not typeset: monoline capitals in the proportions of Greek stone inscriptions, a perfect circle for the O. The crossbar of the H is bronze: the one accessioned stroke. The isotype is the label card itself, so the identity is the same object the app uses for every kept item.</p>
+  <div class="grid g2" style="margin-top:28px">
+    <div class="stage" style="background:var(--s10);flex-direction:column;align-items:center;gap:22px;padding:56px">
+      <svg class="wm" viewBox="-3 -3 350 54" style="height:40px;color:var(--s1)" role="img" aria-label="Hypomnix wordmark on light"><use href="#wordmark"/></svg>
+      <span style="font:500 14px -apple-system,BlinkMacSystemFont,system-ui;color:var(--s5)">Your memory, within reach.</span>
+    </div>
+    <div class="stage dark" style="background:var(--s1);flex-direction:column;align-items:center;gap:22px;padding:56px">
+      <svg class="wm" viewBox="-3 -3 350 54" style="height:40px;color:var(--s9)" role="img" aria-label="Hypomnix wordmark on dark"><use href="#wordmark"/></svg>
+      <span style="font:500 14px -apple-system,BlinkMacSystemFont,system-ui;color:var(--s6)">Your memory, within reach.</span>
+    </div>
+  </div>
+
+  <h3>App icon (macOS squircle) at shipping sizes</h3>
+  <div class="iconboard">
+    <figure>
+      <svg width="200" height="200" viewBox="0 0 1024 1024" role="img" aria-label="App icon at 1024">
+        <defs>
+          <linearGradient id="g-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E2840"/><stop offset="1" stop-color="#0C1220"/></linearGradient>
+          <linearGradient id="g-card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBF8F1"/><stop offset="1" stop-color="#ECE6D8"/></linearGradient>
+        </defs>
+        <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#g-bg)"/>
+        <rect x="232" y="352" width="560" height="340" rx="34" fill="url(#g-card)"/>
+        <rect x="258" y="378" width="508" height="288" rx="20" fill="none" stroke="#B8935A" stroke-width="10"/>
+        <path d="M440 450V594M584 450V594" stroke="#141C2E" stroke-width="30" fill="none" stroke-linecap="square"/>
+        <path d="M440 522H584" stroke="#B8935A" stroke-width="30"/>
+      </svg>
+      <figcaption>1024 · App Store / Finder</figcaption>
+    </figure>
+    <figure><svg width="64" height="64" role="img" aria-label="App icon at 64"><use href="#appicon"/></svg><figcaption>64 · Dock</figcaption></figure>
+    <figure>
+      <svg width="32" height="32" viewBox="0 0 1024 1024" role="img" aria-label="App icon at 32">
+        <rect x="100" y="100" width="824" height="824" rx="185" fill="#141C2E"/><rect x="232" y="352" width="560" height="340" rx="40" fill="#F7F4EC"/><path d="M430 440V604M594 440V604" stroke="#141C2E" stroke-width="60"/><path d="M430 522H594" stroke="#B8935A" stroke-width="60"/>
+      </svg>
+      <figcaption>32 · frame dropped</figcaption>
+    </figure>
+    <figure>
+      <svg width="16" height="16" viewBox="0 0 1024 1024" role="img" aria-label="App icon at 16">
+        <rect x="100" y="100" width="824" height="824" rx="185" fill="#141C2E"/><rect x="232" y="352" width="560" height="340" rx="40" fill="#F7F4EC"/><path d="M420 430V614M604 430V614" stroke="#141C2E" stroke-width="90"/>
+      </svg>
+      <figcaption>16 · card + H only</figcaption>
+    </figure>
+    <figure>
+      <div style="display:flex;background:#E9E6DF;padding:6px 12px;border-radius:6px">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#141C2E" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="4" width="15" height="10" rx="1.6"/><path d="M6.5 6.5v5M11.5 6.5v5M6.5 9h5"/></svg>
+      </div>
+      <div style="display:flex;background:#1E1E22;padding:6px 12px;border-radius:6px;margin-top:6px">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="4" width="15" height="10" rx="1.6"/><path d="M6.5 6.5v5M11.5 6.5v5M6.5 9h5"/></svg>
+      </div>
+      <figcaption>Menu bar template image</figcaption>
+    </figure>
+  </div>
+  <p class="note">For macOS 26+ the icon is delivered as layers in Icon Composer: background (night blue), card (ivory), frame + H (foreground), so the system can render its glass, tinted and clear variants. The menu bar glyph is a monochrome template image so macOS tints it for light, dark and highlighted states. Lettering and icon are drawn to scale but still need a vector refinement pass before they are final art.</p>
+</section>
+
+<section id="tokens">
+  <h2>3 · Design tokens <span class="tagc ships">Ships</span></h2>
+  <p class="lead">One ramp, “Stone”, runs from the night-blue gallery wall to limestone. Every neutral in both appearances comes from it; only bronze and terracotta sit outside it.</p>
+  <div class="ramp">
+    <div style="background:#0C1220;color:#8E95A6">s0<br>#0C1220</div><div style="background:#141C2E;color:#8E95A6">s1<br>#141C2E</div><div style="background:#1E2840;color:#8E95A6">s2<br>#1E2840</div><div style="background:#2A3552;color:#B8B6AE">s3<br>#2A3552</div><div style="background:#3E4862;color:#D3CCBC">s4<br>#3E4862</div><div style="background:#555D73;color:#E6E1D5">s5<br>#555D73</div><div style="background:#8E95A6;color:#141C2E">s6<br>#8E95A6</div><div style="background:#B8B6AE;color:#141C2E">s7<br>#B8B6AE</div><div style="background:#D3CCBC;color:#141C2E">s8<br>#D3CCBC</div><div style="background:#E6E1D5;color:#141C2E">s9<br>#E6E1D5</div><div style="background:#F7F4EC;color:#141C2E">s10<br>#F7F4EC</div>
+  </div>
+  <h3>Semantic colour (asset catalog names)</h3>
+  <table>
+    <tr><th>Token</th><th>Light</th><th>Dark</th><th>Use</th></tr>
+    <tr><td><code>surface.wall</code></td><td><span class="sw" style="background:#E6E1D5"></span>s9 #E6E1D5</td><td><span class="sw" style="background:#141C2E"></span>s1 #141C2E</td><td>Popover ground</td></tr>
+    <tr><td><code>surface.label</code></td><td><span class="sw" style="background:#F7F4EC"></span>s10 #F7F4EC</td><td><span class="sw" style="background:#1E2840"></span>s2 #1E2840</td><td>Item card</td></tr>
+    <tr><td><code>surface.labelHover</code></td><td><span class="sw" style="background:#FBF9F4"></span>#FBF9F4</td><td><span class="sw" style="background:#2A3552"></span>s3 #2A3552</td><td>Hover / pressed card</td></tr>
+    <tr><td><code>text.primary</code></td><td><span class="sw" style="background:#141C2E"></span>s1 #141C2E</td><td><span class="sw" style="background:#E6E1D5"></span>s9 #E6E1D5</td><td>Previews, titles</td></tr>
+    <tr><td><code>text.secondary</code></td><td><span class="sw" style="background:#555D73"></span>s5 #555D73</td><td><span class="sw" style="background:#8E95A6"></span>s6 #8E95A6</td><td>Time, metadata, type glyph</td></tr>
+    <tr><td><code>line.hairline</code></td><td><span class="sw" style="background:#D3CCBC"></span>s8 #D3CCBC</td><td><span class="sw" style="background:#2A3552"></span>s3 #2A3552</td><td>Card border, dividers</td></tr>
+    <tr><td><code>line.strong</code></td><td><span class="sw" style="background:#B8B6AE"></span>s7 #B8B6AE</td><td><span class="sw" style="background:#3E4862"></span>s4 #3E4862</td><td>Hover border, controls</td></tr>
+    <tr><td><code>accent.kept</code></td><td><span class="sw" style="background:#8A6630"></span>#8A6630</td><td><span class="sw" style="background:#C49A5C"></span>#C49A5C</td><td>Bronze frame, accession number. Only meaning: kept.</td></tr>
+    <tr><td><code>accent.destructive</code></td><td><span class="sw" style="background:#A8452C"></span>#A8452C</td><td><span class="sw" style="background:#E07A5F"></span>#E07A5F</td><td>Delete affordances. System alerts keep the native red.</td></tr>
+    <tr><td><code>focus</code></td><td colspan="2">System keyboard focus colour (<code>NSColor.keyboardFocusIndicatorColor</code>)</td><td>Never overridden</td></tr>
+  </table>
+  <h3>Measured contrast (WCAG 2.x ratio)</h3>
+  <table>
+    <tr><th>Pair</th><th>Light</th><th>Dark</th><th>Target</th></tr>
+    <tr><td>text.primary on label</td><td>15.47</td><td>11.23</td><td>4.5</td></tr>
+    <tr><td>text.primary on wall</td><td>13.03</td><td>13.03</td><td>4.5</td></tr>
+    <tr><td>text.secondary on label</td><td>5.97</td><td>4.89</td><td>4.5</td></tr>
+    <tr><td>text.secondary on wall</td><td>5.03</td><td>5.67</td><td>4.5</td></tr>
+    <tr><td>accent.kept (number) on label</td><td>4.75</td><td>5.67</td><td>4.5</td></tr>
+    <tr><td>accent.kept on wall</td><td>4.00</td><td>6.58</td><td>Rule: bronze text never sits on the light wall, only on a label</td></tr>
+    <tr><td>accent.destructive on label</td><td>5.38</td><td>4.97</td><td>4.5</td></tr>
+    <tr><td>label card vs wall</td><td>1.19</td><td>1.16</td><td>Not relied on: every card has a hairline border</td></tr>
+  </table>
+  <p class="note">Light secondary text first measured 4.13:1 on the wall with #626A80; it was darkened to s5 #555D73.</p>
+  <h3>Spacing, radius, size</h3>
+  <table>
+    <tr><th>Token</th><th>Value</th><th>Token</th><th>Value</th></tr>
+    <tr><td><code>space.1…8</code></td><td>2 · 4 · 6 · 8 · 12 · 16 · 20 · 24 pt</td><td><code>radius.label</code></td><td>6 pt</td></tr>
+    <tr><td><code>popover.width</code></td><td>340 pt</td><td><code>radius.control</code></td><td>5 pt</td></tr>
+    <tr><td><code>popover.maxHeight</code></td><td>560 pt (scrolls beyond)</td><td><code>radius.popover</code></td><td>System window radius</td></tr>
+    <tr><td><code>item.minHeight</code></td><td>36 pt one line · 48 pt two lines</td><td><code>stroke.kept</code></td><td>1 pt bronze, full frame</td></tr>
+  </table>
+</section>
+
+<section id="type">
+  <h2>4 · Typography <span class="tagc ships">Ships</span></h2>
+  <p class="lead">SF Pro everywhere the user reads: it is the voice of macOS and follows the system’s accessibility text settings. The only non-system voice is the drawn wordmark. Monospace appears only for the accession number, because it is a catalogue number, not decoration.</p>
+  <div class="typespec">
+    <div><small>Item preview · <code>.body</code> 13 pt regular</small><span style="font:13px -apple-system,BlinkMacSystemFont,system-ui">Meeting moved to 4:30, room 3B</span><small>One size for the whole list; hierarchy by weight and colour</small></div>
+    <div><small>Metadata · <code>.subheadline</code> 11 pt</small><span style="font:11px -apple-system,BlinkMacSystemFont,system-ui;color:#555D73;font-variant-numeric:tabular-nums">10:42 · Text · 38 characters</span><small>Tabular figures</small></div>
+    <div><small>Section · 10 pt semibold caps, +0.1em</small><span style="font:600 10px -apple-system,BlinkMacSystemFont,system-ui;letter-spacing:.1em;text-transform:uppercase;color:#555D73">On the table</span><small>Only two section names: On the table, Collection</small></div>
+    <div><small>Accession · SF Mono 11 pt semibold</small><span style="font:600 11px ui-monospace,'SF Mono',Menlo,monospace;color:#8A6630;letter-spacing:.04em">H·0012</span><small>Bronze, never on temporary items</small></div>
+    <div><small>Empty state · <code>.headline</code> 15 pt semibold</small><span style="font:600 15px -apple-system,BlinkMacSystemFont,system-ui">Your memory is waiting.</span><small>The only larger text in the menu</small></div>
+    <div><small>Settings · system Form styles</small><span style="font:13px -apple-system,BlinkMacSystemFont,system-ui">Launch at login</span><small>Native controls, native type</small></div>
+  </div>
+</section>
+
+<section id="icons">
+  <h2>5 · Iconography</h2>
+  <p class="lead">SF Symbols for everything functional, in one weight (regular) and one scale. Hypomnix draws only its own <b>Keep</b>, <b>Kept</b> and <b>Release</b> symbols, exported as custom symbols so they behave like SF Symbols. The menu-bar glyph is the label card with the H.</p>
+  <div class="symrow">
+    <div class="sym"><svg class="ic"><use href="#i-text"/></svg><div>Plain text<br><code>text.alignleft</code></div></div>
+    <div class="sym"><svg class="ic"><use href="#i-rich"/></svg><div>Rich text<br><code>textformat</code></div></div>
+    <div class="sym"><svg class="ic"><use href="#i-html"/></svg><div>HTML<br><code>chevron.left.forwardslash…</code></div></div>
+    <div class="sym"><svg class="ic"><use href="#i-photo"/></svg><div>Image<br><code>photo</code></div></div>
+    <div class="sym"><svg class="ic"><use href="#i-doc"/></svg><div>File<br><code>doc</code></div></div>
+    <div class="sym"><svg class="ic"><use href="#i-link"/></svg><div>Link<br><code>link</code></div></div>
+    <div class="sym"><svg class="ic"><use href="#i-missing"/></svg><div>File missing<br><code>questionmark.folder</code></div></div>
+    <div class="sym"><svg class="ic"><use href="#i-copy"/></svg><div>Copy again<br><code>doc.on.doc</code></div></div>
+    <div class="sym"><svg class="ic" style="color:#8A6630"><use href="#i-keep"/></svg><div>Keep<br><code>custom: keep</code></div></div>
+    <div class="sym"><svg class="ic" style="color:#8A6630"><use href="#i-kept"/></svg><div>Kept<br><code>custom: kept</code></div></div>
+    <div class="sym"><svg class="ic"><use href="#i-unkeep"/></svg><div>Release<br><code>custom: keep.slash</code></div></div>
+    <div class="sym"><svg class="ic" style="color:#A8452C"><use href="#i-trash"/></svg><div>Delete<br><code>trash</code></div></div>
+  </div>
+  <p class="note">The icons on this page are hand-drawn stand-ins so the file works in any browser; the app uses the real SF Symbols named under each one.</p>
+</section>
+
+<section id="surfaces">
+  <h2>6 · Surfaces, borders, shadows, transparency</h2>
+  <ul class="plain">
+    <li><b>Popover:</b> opaque wall colour, not a blur material. A label on frosted glass loses its object quality, and opaque surfaces read better for previews. The system still draws the window shadow and corner radius.</li>
+    <li><b>Cards:</b> label colour + 1 pt hairline border on every card (card/wall contrast alone is about 1.2:1). No inner shadows, no side bars.</li>
+    <li><b>Elevation:</b> exactly one step. A selected card gets a stronger border and a 1 pt soft shadow, as if lifted off the table. Nothing else floats.</li>
+    <li><b>Kept:</b> the whole frame turns bronze. That plus the number is the entire indicator.</li>
+    <li><b>Transparency:</b> only where macOS puts it (Settings toolbar, system alerts). With Reduce Transparency on, the popover does not change because it is already opaque.</li>
+  </ul>
+</section>
+
+<section id="menu">
+  <h2>7 · Menu bar experience <span class="tagc concept">Concept</span></h2>
+  <p class="lead">Six latest items up front, the rest one scroll away. Kept items stay in time order with everything else; their bronze frame is enough to find them, and a “Collection” filter is one key away.</p>
+
+  <h3>7.1 Default, light and dark</h3>
+  <div class="stage desk-l">
+    <div class="pop light" role="img" aria-label="Menu, light appearance">
+      <div class="hd"><svg class="wm" viewBox="-3 -3 350 54"><use href="#wordmark"/></svg><span class="ib"><svg class="ic"><use href="#i-gear"/></svg></span></div>
+      <div class="sec"><span>On the table</span><span>23 of 25</span></div>
+      <div class="list">
+        <div class="it selected"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Meeting moved to 4:30, room 3B</span>
+          <span class="acts"><span class="ib"><svg class="ic"><use href="#i-copy"/></svg></span><span class="ib on"><svg class="ic"><use href="#i-keep"/></svg></span><span class="gap"></span><span class="ib del"><svg class="ic"><use href="#i-trash"/></svg></span></span></div>
+        <div class="it kept"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Wi-Fi guest code: atlas-river-77</span><span class="acc">H·0012</span></div>
+        <div class="it"><span class="thumb"></span><span class="tx">Screenshot<small>1440 × 900 · PNG</small></span><span class="mt">10:31</span></div>
+        <div class="it"><span class="ty"><svg class="ic"><use href="#i-link"/></svg></span><span class="tx">apple.com/macos</span><span class="mt">10:12</span></div>
+        <div class="it kept"><span class="ty"><svg class="ic"><use href="#i-doc"/></svg></span><span class="tx">Budget-2027.xlsx<small>Documents › Finance</small></span><span class="acc">H·0009</span></div>
+        <div class="it"><span class="ty"><svg class="ic"><use href="#i-rich"/></svg></span><span class="tx">Thanks for the quick turnaround on the…</span><span class="mt">09:58</span></div>
+      </div>
+      <div class="more">17 more below</div>
+      <div class="ft"><span>Copy <span class="kbd">↩</span>  Keep <span class="kbd">⌘K</span></span><span>Collection <span class="kbd">⌘1</span></span></div>
+    </div>
+    <div class="pop dark" role="img" aria-label="Menu, dark appearance">
+      <div class="hd"><svg class="wm" viewBox="-3 -3 350 54"><use href="#wordmark"/></svg><span class="ib"><svg class="ic"><use href="#i-gear"/></svg></span></div>
+      <div class="sec"><span>On the table</span><span>23 of 25</span></div>
+      <div class="list">
+        <div class="it selected"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Meeting moved to 4:30, room 3B</span>
+          <span class="acts"><span class="ib"><svg class="ic"><use href="#i-copy"/></svg></span><span class="ib on"><svg class="ic"><use href="#i-keep"/></svg></span><span class="gap"></span><span class="ib del"><svg class="ic"><use href="#i-trash"/></svg></span></span></div>
+        <div class="it kept"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Wi-Fi guest code: atlas-river-77</span><span class="acc">H·0012</span></div>
+        <div class="it"><span class="thumb"></span><span class="tx">Screenshot<small>1440 × 900 · PNG</small></span><span class="mt">10:31</span></div>
+        <div class="it"><span class="ty"><svg class="ic"><use href="#i-link"/></svg></span><span class="tx">apple.com/macos</span><span class="mt">10:12</span></div>
+        <div class="it kept"><span class="ty"><svg class="ic"><use href="#i-doc"/></svg></span><span class="tx">Budget-2027.xlsx<small>Documents › Finance</small></span><span class="acc">H·0009</span></div>
+        <div class="it"><span class="ty"><svg class="ic"><use href="#i-rich"/></svg></span><span class="tx">Thanks for the quick turnaround on the…</span><span class="mt">09:58</span></div>
+      </div>
+      <div class="more">17 more below</div>
+      <div class="ft"><span>Copy <span class="kbd">↩</span>  Keep <span class="kbd">⌘K</span></span><span>Collection <span class="kbd">⌘1</span></span></div>
+    </div>
+  </div>
+  <p class="cap"><b>Header:</b> drawn wordmark + Settings (⌘,). <b>Count</b> shows capacity used. <b>Selected row</b> reveals actions: copy again, keep, then delete, set apart by empty space. Resting on a row for 400 ms (or pressing Space) opens the side preview.</p>
+
+  <h3>7.2 Preview, empty, capacity full, missing file</h3>
+  <div class="stage desk-d">
+    <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
+      <div class="pop dark" style="width:300px">
+        <div class="hd"><svg class="wm" viewBox="-3 -3 350 54"><use href="#wordmark"/></svg><span class="ib"><svg class="ic"><use href="#i-gear"/></svg></span></div>
+        <div class="sec"><span>On the table</span><span>8 of 25</span></div>
+        <div class="list">
+          <div class="it selected"><span class="thumb"></span><span class="tx">Screenshot<small>1440 × 900 · PNG</small></span><span class="mt">10:31</span></div>
+          <div class="it"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Notes from the call</span><span class="mt">10:20</span></div>
+          <div class="it disabled"><span class="ty"><svg class="ic"><use href="#i-missing"/></svg></span><span class="tx">Contract-final.pdf<small>Moved or deleted</small></span><span class="mt">09:02</span></div>
+        </div>
+      </div>
+      <div class="preview dark" role="img" aria-label="Image preview">
+        <div class="img"></div>
+        <dl><dt>Type</dt><dd>PNG image</dd><dt>Size</dt><dd>1440 × 900 · 412 KB</dd><dt>Copied</dt><dd>Today 10:31</dd><dt>Status</dt><dd>On the table · forgotten on quit</dd></dl>
+      </div>
+    </div>
+    <div class="pop dark" style="width:300px">
+      <div class="hd"><svg class="wm" viewBox="-3 -3 350 54"><use href="#wordmark"/></svg><span class="ib"><svg class="ic"><use href="#i-gear"/></svg></span></div>
+      <div class="empty">
+        <div class="card"><i></i><i></i></div>
+        <h4>Your memory is waiting.</h4>
+        <p>Copy anything. It stays here until you quit, unless you keep it.</p>
+      </div>
+    </div>
+  </div>
+  <div class="stage desk-l" style="margin-top:20px">
+    <div class="pop light" style="width:320px">
+      <div class="hd"><svg class="wm" viewBox="-3 -3 350 54"><use href="#wordmark"/></svg><span class="ib"><svg class="ic"><use href="#i-gear"/></svg></span></div>
+      <div class="banner"><b>No room on the table</b>All 25 places hold kept items, so new copies are not being remembered.
+        <div class="row"><span class="btn primary">Raise limit…</span><span class="btn">Review collection</span></div></div>
+      <div class="sec"><span>Collection</span><span>25 of 25</span></div>
+      <div class="list">
+        <div class="it kept"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Wi-Fi guest code: atlas-river-77</span><span class="acc">H·0012</span></div>
+        <div class="it kept"><span class="ty"><svg class="ic"><use href="#i-doc"/></svg></span><span class="tx">Budget-2027.xlsx</span><span class="acc">H·0009</span></div>
+      </div>
+    </div>
+    <div class="preview light" role="img" aria-label="Text preview">
+      <pre>Hi Lucía, the meeting moved to 4:30 in room 3B. Please bring the printed budget and the signed draft. If the projector fails again we can use the small room next door.</pre>
+      <dl><dt>Type</dt><dd>Plain text · 171 characters</dd><dt>Copied</dt><dd>Today 10:42</dd><dt>Status</dt><dd>On the table</dd></dl>
+    </div>
+  </div>
+  <p class="cap">Demonstration content is synthetic. The file row shows a <b>file reference</b> whose original moved: the row dims, says so, and copy is disabled until it is found again.</p>
+
+  <h3>7.3 Keep: the signature moment</h3>
+  <div class="stage desk-l seq" style="flex-direction:column;align-items:center;gap:10px">
+    <div class="pop light" style="width:auto;padding:10px;display:flex;gap:12px;flex-wrap:wrap">
+      <div><div class="it"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Wi-Fi guest code: atlas-river-77</span><span class="mt">10:39</span></div><p class="cap" style="text-align:center">0 ms · press ⌘K</p></div>
+      <div><div class="it" style="border-color:color-mix(in srgb,var(--bronze) 50%,var(--line))"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Wi-Fi guest code: atlas-river-77</span><span class="acc half">H·0012</span></div><p class="cap" style="text-align:center">~90 ms · number settles</p></div>
+      <div><div class="it kept"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Wi-Fi guest code: atlas-river-77</span><span class="acc">H·0012</span></div><p class="cap" style="text-align:center">240 ms · accessioned</p></div>
+    </div>
+    <div class="pop light live" style="width:auto;padding:10px"><div class="it" style="width:300px"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Wi-Fi guest code: atlas-river-77</span><span class="acc stamp">H·0012</span></div></div>
+    <p class="cap">Live loop above (static when Reduce Motion is on). The number condenses into place like a stamp while the frame turns bronze. No sound: the moment is visual only.</p>
+  </div>
+</section>
+
+<section id="settings">
+  <h2>8 · Settings window <span class="tagc concept">Concept</span></h2>
+  <p class="lead">A standard, separate macOS Settings window (⌘,) with toolbar tabs. It stays deliberately native: system controls, system type. Hypomnix shows itself only through bronze (kept), terracotta (destroy) and the About pane.</p>
+  <div class="grid g2" style="margin-top:24px">
+    <div class="stage desk-l">
+      <div class="win light">
+        <div class="tb"><span class="dots"><i></i><i></i><i></i></span><div class="title">General</div></div>
+        <div class="tabs"><span class="tab on"><svg class="ic"><use href="#i-general"/></svg>General</span><span class="tab"><svg class="ic"><use href="#i-history"/></svg>History</span><span class="tab"><svg class="ic"><use href="#i-content"/></svg>Content</span><span class="tab"><svg class="ic"><use href="#i-privacy"/></svg>Privacy</span><span class="tab"><svg class="ic"><use href="#i-about"/></svg>About</span></div>
+        <div class="pane">
+          <div class="grp">
+            <div class="row"><span class="l">Launch at login</span><span class="tg on"></span></div>
+            <div class="row"><span class="l">Appearance</span><span class="seg"><span class="on">System</span><span>Light</span><span>Dark</span></span></div>
+            <div class="row"><span class="l">Notifications<small>Only when the table is full or a kept file goes missing.</small></span><span class="tg on"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="stage desk-d">
+      <div class="win dark">
+        <div class="tb"><span class="dots"><i></i><i></i><i></i></span><div class="title">History</div></div>
+        <div class="tabs"><span class="tab"><svg class="ic"><use href="#i-general"/></svg>General</span><span class="tab on"><svg class="ic"><use href="#i-history"/></svg>History</span><span class="tab"><svg class="ic"><use href="#i-content"/></svg>Content</span><span class="tab"><svg class="ic"><use href="#i-privacy"/></svg>Privacy</span><span class="tab"><svg class="ic"><use href="#i-about"/></svg>About</span></div>
+        <div class="pane">
+          <div class="grp">
+            <div class="row"><span class="l">Capacity<small>Kept items count toward capacity but are never removed automatically.</small></span><span class="step"><b>25</b><svg viewBox="0 0 14 22" aria-hidden="true"><path d="M4 8l3-3 3 3M4 14l3 3 3-3"/></svg></span></div>
+            <div class="row" style="display:block"><span class="l">5 kept · 14 temporary · 6 free</span>
+              <div class="slots"><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="legend"><span class="k">Kept</span><span class="t">Temporary</span><span>Free</span></div></div>
+          </div>
+          <div class="grp">
+            <div class="row"><span class="l">Temporary items<small>Removes everything on the table that is not kept.</small></span><span class="btn">Clear…</span></div>
+            <div class="row"><span class="l">Collection<small>Review, release or delete kept items.</small></span><span class="btn">Manage…</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="stage desk-d">
+      <div class="win dark">
+        <div class="tb"><span class="dots"><i></i><i></i><i></i></span><div class="title">Content</div></div>
+        <div class="tabs"><span class="tab"><svg class="ic"><use href="#i-general"/></svg>General</span><span class="tab"><svg class="ic"><use href="#i-history"/></svg>History</span><span class="tab on"><svg class="ic"><use href="#i-content"/></svg>Content</span><span class="tab"><svg class="ic"><use href="#i-privacy"/></svg>Privacy</span><span class="tab"><svg class="ic"><use href="#i-about"/></svg>About</span></div>
+        <div class="pane">
+          <div class="grp">
+            <div class="row"><span class="l">Text<small>Plain text, rich text and HTML.</small></span><span class="tg on"></span></div>
+            <div class="row"><span class="l">Images<small>PNG, JPEG and TIFF. Images over 20 MB are skipped.</small></span><span class="tg on"></span></div>
+            <div class="row"><span class="l">Files<small>Remembers where a file is, never its contents.</small></span><span class="tg"></span></div>
+          </div>
+          <p class="note" style="color:var(--muted)">Password managers mark what they copy as concealed. Hypomnix never records those items.</p>
+        </div>
+      </div>
+    </div>
+    <div class="stage desk-l">
+      <div class="win light">
+        <div class="tb"><span class="dots"><i></i><i></i><i></i></span><div class="title">Privacy &amp; Security</div></div>
+        <div class="tabs"><span class="tab"><svg class="ic"><use href="#i-general"/></svg>General</span><span class="tab"><svg class="ic"><use href="#i-history"/></svg>History</span><span class="tab"><svg class="ic"><use href="#i-content"/></svg>Content</span><span class="tab on"><svg class="ic"><use href="#i-privacy"/></svg>Privacy</span><span class="tab"><svg class="ic"><use href="#i-about"/></svg>About</span></div>
+        <div class="pane">
+          <div class="grp">
+            <div class="row"><span class="l">On the table<small>Temporary items live only in memory. They are never written to disk and disappear when Hypomnix quits or the Mac restarts.</small></span></div>
+            <div class="row"><span class="l">In the collection<small>Kept items are encrypted (AES-GCM) with a key stored in your Keychain. Nothing is synced or sent anywhere.</small></span></div>
+            <div class="row"><span class="l">Clipboard access</span><span class="ok">Allowed</span></div>
+            <div class="row"><span class="l">Stored at<small class="path">~/Library/Application Support/Hypomnix/collection.db</small></span><span class="btn">Show in Finder</span></div>
+          </div>
+          <div class="grp"><div class="row"><span class="l">Delete the collection<small>Permanently deletes every kept item. This cannot be undone.</small></span><span class="btn danger">Delete all…</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="stage desk-d">
+      <div class="win dark">
+        <div class="tb"><span class="dots"><i></i><i></i><i></i></span><div class="title">About</div></div>
+        <div class="tabs"><span class="tab"><svg class="ic"><use href="#i-general"/></svg>General</span><span class="tab"><svg class="ic"><use href="#i-history"/></svg>History</span><span class="tab"><svg class="ic"><use href="#i-content"/></svg>Content</span><span class="tab"><svg class="ic"><use href="#i-privacy"/></svg>Privacy</span><span class="tab on"><svg class="ic"><use href="#i-about"/></svg>About</span></div>
+        <div class="about">
+          <svg width="72" height="72" aria-hidden="true"><use href="#appicon"/></svg>
+          <svg class="wm" viewBox="-3 -3 350 54" style="display:block;margin:16px auto 8px"><use href="#wordmark"/></svg>
+          <p style="color:var(--muted)">Your memory, within reach.</p>
+          <p style="margin-top:14px;font-size:12px;font-variant-numeric:tabular-nums">Version 0.1.0 (1) <span style="color:var(--muted)">· placeholder</span></p>
+          <p style="margin-top:10px;font-size:12px"><a style="color:var(--bronze)">Source code</a> · <a style="color:var(--bronze)">License</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="stage desk-l" style="align-items:center">
+      <div class="alert light" role="img" aria-label="Destructive confirmation alert">
+        <svg class="appi"><use href="#appicon"/></svg>
+        <h4>Delete all 5 kept items?</h4>
+        <p>They will be removed from this Mac permanently. Temporary items on the table are not affected.</p>
+        <div class="btns"><span class="d">Delete Collection</span><span>Cancel</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">The alert is a standard <code>NSAlert</code> / <code>.confirmationDialog</code> with a destructive role, so macOS draws its own red button; Cancel is the default action.</p>
+</section>
+
+<section id="components">
+  <h2>9 · Components &amp; states <span class="tagc ships">Ships</span></h2>
+  <h3>History item</h3>
+  <div class="stage desk-l">
+    <div class="pop light" style="width:auto;padding:12px 14px">
+      <div class="grid g3" style="gap:6px 16px">
+        <div class="it" style="width:250px"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Rest</span><span class="mt">10:42</span></div>
+        <div class="it hover" style="width:250px"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Hover</span><span class="acts"><span class="ib"><svg class="ic"><use href="#i-copy"/></svg></span><span class="ib on"><svg class="ic"><use href="#i-keep"/></svg></span><span class="gap"></span><span class="ib del"><svg class="ic"><use href="#i-trash"/></svg></span></span></div>
+        <div class="it pressed" style="width:250px"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Pressed</span><span class="mt">10:42</span></div>
+        <div class="it focused" style="width:250px"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Keyboard focus</span><span class="mt">10:42</span></div>
+        <div class="it selected" style="width:250px"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Selected</span><span class="mt">10:42</span></div>
+        <div class="it disabled" style="width:250px"><span class="ty"><svg class="ic"><use href="#i-missing"/></svg></span><span class="tx">Disabled<small>File moved or deleted</small></span><span class="mt">10:42</span></div>
+        <div class="it kept" style="width:250px"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Kept</span><span class="acc">H·0012</span></div>
+        <div class="it kept selected" style="width:250px;border-color:var(--bronze)"><span class="ty"><svg class="ic"><use href="#i-text"/></svg></span><span class="tx">Kept, selected</span><span class="acts"><span class="ib"><svg class="ic"><use href="#i-copy"/></svg></span><span class="ib on"><svg class="ic"><use href="#i-kept"/></svg></span><span class="gap"></span><span class="ib del"><svg class="ic"><use href="#i-trash"/></svg></span></span></div>
+        <div class="it" style="width:250px"><span class="thumb"></span><span class="tx">Image row<small>1440 × 900 · PNG</small></span><span class="mt">10:31</span></div>
+      </div>
+    </div>
+  </div>
+  <table>
+    <tr><th>Component</th><th>Anatomy</th><th>States</th><th>Notes</th></tr>
+    <tr><td>HistoryItemRow</td><td>type glyph or thumbnail · one-line preview (+ optional detail line) · time or accession number · action group on hover/selection</td><td>rest, hover, pressed, focused, selected, disabled, kept, kept + selected</td><td>One text size. Truncate, never shrink.</td></tr>
+    <tr><td>TextPreview</td><td>first ~600 characters, system font, character count</td><td>loading (rich text), ready</td><td>Rich text and HTML previewed as plain text; formatting preserved on copy.</td></tr>
+    <tr><td>ImagePreview</td><td>downsampled image (max 520 px), dimensions, size, type</td><td>loading, ready, too large</td><td>Thumbnail generated once at capture.</td></tr>
+    <tr><td>FilePreview</td><td>Finder icon, name, parent folder, kind</td><td>available, missing, permission needed</td><td>Reference only, never contents.</td></tr>
+    <tr><td>KeptIndicator</td><td>bronze 1 pt frame + accession number</td><td>off, stamping (animated), on</td><td>Never colour alone; the number is the redundant cue.</td></tr>
+    <tr><td>ItemActions</td><td>Copy again · Keep/Release · [space] · Delete</td><td>hover, pressed, focused, disabled</td><td>Also in the context menu and on the keyboard.</td></tr>
+    <tr><td>EmptyState</td><td>blank label card · headline · one sentence</td><td>first run, cleared, capture paused</td><td>“Your memory is waiting.”</td></tr>
+    <tr><td>CapacityBanner</td><td>title · explanation · primary + secondary action</td><td>table full of kept items</td><td>Stays while the condition holds.</td></tr>
+    <tr><td>Settings controls</td><td>native Toggle, segmented Picker, Stepper, Button</td><td>native</td><td><code>Form</code> with grouped style.</td></tr>
+    <tr><td>Alerts</td><td>native confirmation dialog</td><td>destructive role, Cancel default</td><td>Delete collection, Clear temporary items.</td></tr>
+  </table>
+</section>
+
+<section id="motion">
+  <h2>10 · Motion</h2>
+  <table>
+    <tr><th>Moment</th><th>Duration</th><th>Curve</th><th>Reduce Motion</th></tr>
+    <tr><td>Keep: number condenses in, frame turns bronze</td><td>240 ms</td><td>ease-out (expo)</td><td>Instant</td></tr>
+    <tr><td>Release: number fades, frame returns to hairline</td><td>160 ms</td><td>ease-out</td><td>Instant</td></tr>
+    <tr><td>Delete: row collapses, neighbours close the gap</td><td>180 ms</td><td>ease-out</td><td>Crossfade 120 ms</td></tr>
+    <tr><td>New copy arrives at top</td><td>200 ms</td><td>spring, no bounce</td><td>Instant</td></tr>
+    <tr><td>Preview opens</td><td>after 400 ms rest, 120 ms fade</td><td>ease-out</td><td>Fade only</td></tr>
+    <tr><td>Popover open/close</td><td colspan="3">System default, untouched</td></tr>
+  </table>
+</section>
+
+<section id="a11y">
+  <h2>11 · Accessibility</h2>
+  <div class="grid g2">
+    <div>
+      <h3 style="margin-top:0">Keyboard</h3>
+      <table>
+        <tr><td><span class="kbd">↑</span> <span class="kbd">↓</span></td><td>Move selection</td></tr>
+        <tr><td><span class="kbd">↩</span></td><td>Copy again and close</td></tr>
+        <tr><td><span class="kbd">⌘K</span></td><td>Keep / release</td></tr>
+        <tr><td><span class="kbd">⌫</span></td><td>Delete (kept items ask first)</td></tr>
+        <tr><td><span class="kbd">Space</span></td><td>Preview</td></tr>
+        <tr><td><span class="kbd">⌘1</span> / <span class="kbd">⌘0</span></td><td>Collection only / everything</td></tr>
+        <tr><td><span class="kbd">⌘,</span></td><td>Settings</td></tr>
+        <tr><td>Global shortcut</td><td>Open Hypomnix (user-defined, off by default)</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3 style="margin-top:0">VoiceOver</h3>
+      <ul class="plain">
+        <li>Row: “Text. Meeting moved to 4:30, room 3B. Copied 10:42. Temporary.”</li>
+        <li>Kept row: “Text. Wi-Fi guest code… Kept, number H 12.”</li>
+        <li>Actions exposed as named custom actions: Copy again, Keep, Release, Delete.</li>
+        <li>Keep announces “Kept as H 12”; delete announces “Deleted”.</li>
+        <li>Concealed (password) items are never captured, so they are never read aloud.</li>
+      </ul>
+      <h3>Contrast, transparency, motion</h3>
+      <ul class="plain">
+        <li>All text pairs measured at 4.5:1 or more (section 3).</li>
+        <li>Kept is never colour-only: number + frame.</li>
+        <li>Increase Contrast: hairlines move one ramp step stronger.</li>
+        <li>Reduce Motion and Reduce Transparency honoured (sections 10 and 6).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="swift">
+  <h2>12 · Impeccable recommendations adapted to SwiftUI &amp; AppKit</h2>
+  <table>
+    <tr><th>Principle</th><th>In Hypomnix</th></tr>
+    <tr><td>One accent, one meaning</td><td><code>Color("accent.kept")</code> used only by <code>KeptIndicator</code>; a lint script flags stray uses.</td></tr>
+    <tr><td>Tokens as source of truth</td><td>Asset catalog colour sets with Any / Dark / High Contrast variants; <code>enum Tokens</code> for spacing, radius, durations.</td></tr>
+    <tr><td>Native first</td><td><code>MenuBarExtra</code> with <code>.menuBarExtraStyle(.window)</code>; <code>Settings { TabView }</code> scene; <code>Form</code> with <code>.formStyle(.grouped)</code>; system text styles so accessibility sizes apply.</td></tr>
+    <tr><td>Every state designed</td><td>Row states from <code>@FocusState</code>, <code>.onHover</code> and a selection binding; previews show their loading state.</td></tr>
+    <tr><td>One authored motion</td><td><code>withAnimation(.easeOut(duration: 0.24))</code> on keep, gated by <code>@Environment(\.accessibilityReduceMotion)</code>.</td></tr>
+    <tr><td>Keyboard as first-class input</td><td><code>.onKeyPress</code>, <code>.keyboardShortcut</code>, custom <code>accessibilityAction</code>s.</td></tr>
+    <tr><td>Truncate, never shrink</td><td><code>.lineLimit(1)</code> + <code>.truncationMode(.tail)</code>; no <code>minimumScaleFactor</code> in rows.</td></tr>
+    <tr><td>Icons from one library</td><td>SF Symbols plus custom symbols exported from the SF Symbols app (<code>keep</code>, <code>kept</code>, <code>keep.slash</code>).</td></tr>
+    <tr><td>Verify by looking</td><td>Snapshot tests of each row state × light/dark × Increase Contrast, compared against this proposal.</td></tr>
+  </table>
+</section>
+
+<section id="legend">
+  <h2>13 · Concept vs what ships</h2>
+  <div class="grid g2">
+    <div><h3 style="margin-top:0"><span class="tagc concept" style="margin:0">Concept</span> visuals in this document</h3>
+      <ul class="plain"><li>Wordmark and icon drawings (need vector refinement)</li><li>Popover and Settings mockups (HTML approximations of native views)</li><li>Desktop backgrounds, sample content, version number</li><li>Hand-drawn icons standing in for SF Symbols</li></ul></div>
+    <div><h3 style="margin-top:0"><span class="tagc ships" style="margin:0">Ships</span> as implemented</h3>
+      <ul class="plain"><li>Colour, spacing, radius and motion tokens (sections 3 and 10)</li><li>Type roles mapped to SwiftUI styles (section 4)</li><li>Component list, anatomy and states (section 9)</li><li>Keyboard map and VoiceOver strings (section 11)</li><li>Settings structure and copy (section 8)</li></ul></div>
+  </div>
+  <p class="note" style="margin-bottom:60px">Open decisions: minimum macOS version, App Sandbox on/off, final lettering and icon refinement, default for file capture.</p>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Xcode
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+build/
+*.xcresult
+# SwiftPM
+.build/
+.swiftpm/
+Packages/**/.build/
+# macOS
+.DS_Store
+# Impeccable runtime
+.impeccable/shots/
+.impeccable/decision/
+.impeccable/config.local.json
+# Local tooling
+.claude/settings.local.json
+.codegraph/
+# Agent tooling
+.atl/

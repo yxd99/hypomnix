@@ -1,0 +1,23 @@
+included:
+  - App
+  - Packages/HypomnixKit/Sources
+  - Packages/HypomnixKit/Tests
+excluded:
+  - .build
+  - Packages/HypomnixKit/.build
+line_length:
+  warning: 120
+  error: 160
+identifier_name:
+  excluded: [id, x, y]
+opt_in_rules:
+  - empty_count
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - private_over_fileprivate
+custom_rules:
+  no_print:
+    name: "No print"
+    regex: "\\bprint\\("
+    message: "Use os.Logger with privacy annotations; never log clipboard content."
+    severity: error
