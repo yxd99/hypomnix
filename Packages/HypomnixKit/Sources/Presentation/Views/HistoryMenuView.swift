@@ -166,6 +166,7 @@ struct HistoryMenuContent: View {
                         isHovered: false,
                         stamped: false,
                         onCopy: {},
+                        onPreview: {},
                         onToggleKeep: {},
                         onDelete: {}
                     )
@@ -189,6 +190,7 @@ struct HistoryMenuContent: View {
                             isHovered: row.id == hoveredID,
                             stamped: row.id == model.justKept,
                             onCopy: { copy(row.id) },
+                            onPreview: { model.selection = row.id; model.togglePreview() },
                             onToggleKeep: { model.selection = row.id; Task { await model.toggleKeepSelection() } },
                             onDelete: { model.selection = row.id; Task { await model.requestDeleteSelection() } }
                         )
@@ -227,6 +229,7 @@ struct HistoryMenuContent: View {
             Rectangle().fill(theme.hairline).frame(height: 1)
             HStack(spacing: Space.large) {
                 KeyHint(action: "Copy", key: "↩")
+                KeyHint(action: "Preview", key: "␣")
                 KeyHint(action: model.selectedRow?.isKept == true ? "Release" : "Keep", key: "⌘K")
                 Spacer()
                 KeyHint(

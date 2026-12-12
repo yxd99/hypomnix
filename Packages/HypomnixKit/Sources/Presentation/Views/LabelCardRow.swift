@@ -10,6 +10,7 @@ struct LabelCardRow: View {
     let isHovered: Bool
     let stamped: Bool
     let onCopy: () -> Void
+    let onPreview: () -> Void
     let onToggleKeep: () -> Void
     let onDelete: () -> Void
 
@@ -55,6 +56,7 @@ struct LabelCardRow: View {
         .accessibilityLabel(row.accessibilityLabel)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: "Copy again", onCopy)
+        .accessibilityAction(named: "Preview", onPreview)
         .accessibilityAction(named: row.isKept ? "Release" : "Keep", onToggleKeep)
         .accessibilityAction(named: "Delete", onDelete)
     }
@@ -88,11 +90,12 @@ struct LabelCardRow: View {
         }
     }
 
-    /// Copy again, Keep/Release, then Delete set apart by empty space.
+    /// Copy again, Preview, Keep/Release, then Delete set apart by empty space.
     private var actions: some View {
         HStack(spacing: Space.xsmall) {
             RowActionButton(symbol: "doc.on.doc", label: "Copy again", tint: theme.textSecondary, action: onCopy)
                 .disabled(row.isMissing)
+            RowActionButton(symbol: "eye", label: "Preview", tint: theme.textSecondary, action: onPreview)
             RowActionButton(
                 symbol: row.isKept ? "rectangle.badge.minus" : "rectangle.badge.plus",
                 label: row.isKept ? "Release" : "Keep",
