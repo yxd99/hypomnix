@@ -56,6 +56,19 @@ struct KeptFileBookmarkTests {
             .hasSuffix("Budget-2027-final.xlsx") == true)
     }
 
+    @Test("The preview shows the new name after a rename")
+    func previewFollowsRename() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = try makeFile("Budget-2027.xlsx")
+        try await repository().save(record(for: original))
+        let renamed = root.appendingPathComponent("Budget-2027-final.xlsx").resolvingSymlinksInPath()
+        try FileManager.default.moveItem(at: original, to: renamed)
+
+        let clip = try #require(try await repository().loadAll().records.first?.clip)
+
+        #expect(clip.previewText == "Budget-2027-final.xlsx")
+    }
+
     @Test("A file moved to another folder is found there")
     func move() async throws {
         defer { try? FileManager.default.removeItem(at: root) }

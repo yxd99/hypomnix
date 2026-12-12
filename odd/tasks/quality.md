@@ -18,11 +18,11 @@ Objective: security audit, fixes for every carried-over advisory and bug, CPU an
 ## Tasks
 - [x] T1 S1: security audit with the security-audit skill, findings recorded in Log. delegated (mapping trigger: whole-codebase read) — L3
 - [x] T2 S2: fix audit findings. inline — memory findings F-ab23b9923f, F-b15990a454, F-d4e4363a7f fixed (see L5); CI finding X-da0babc7c8 moved to phase 10 (L6)
-- [ ] T3 S3: A3. inline
+- [x] T3 S3: A3. inline — d90b4a7
 - [ ] T4 S4: A5 key migration (high risk: stored data, Keychain; independent verifier). inline
 - [ ] T5 S5: A6. inline (high risk: security)
-- [ ] T6 S6: A7. inline
-- [ ] T7 S7: A8. inline
+- [x] T6 S6: A7. inline — see L7
+- [x] T7 S7: A8. inline — see L7
 - [ ] T8 S8: re-copied kept order. inline
 - [ ] T9 S9: multi-file re-copy. inline
 - [ ] T10 S10: Instruments measurements. inline
@@ -36,3 +36,4 @@ Objective: security audit, fixes for every carried-over advisory and bug, CPU an
 - L4 2026-12-12 user: "necesito que no consuma mucha ram, no entiendo porque tendria 4gb de cache, necesito lo mas liter". Decision: 64 MiB ceiling for the content of temporary items (the 4 GB was the theoretical worst case of 200 places x 20 MiB, not real use).
 - L5 T2 evidence: HistoryStore drops the oldest temporaries over `defaultTemporaryByteBudget` (64 MiB), never kept items, never the clip being captured; SystemPasteboard reads only what ClipExtractor uses (file references from every item; from the first item its text, else its first image), because NSPasteboard has no public API to learn a size without copying the data, so one large representation is still read once; the preview decodes no image over 50 megapixels (`maxPreviewPixels`, read from the header). RED observed for each (compile error, 3 failing pasteboard tests, compile error), then GREEN: 124 package tests pass, swiftlint --strict clean, app builds. Open: X-da0babc7c8 (unpinned Homebrew tools in CI) needs an owner decision, CI is delivery infrastructure.
 - L6 2026-12-12 user: "Si, dejemos para la fase 10 y sigue con a3-a8". X-da0babc7c8 recorded under Carried over in docs/ROADMAP.md.
+- L7 T3/T6/T7 evidence: A3 restore keeps the lowest accession per content and deletes the duplicate row (RED: 2 failed expectations). A7 the store refuses a newer `user_version` and leaves it untouched (`SQLiteError.unsupportedSchema`), busy timeout 2000 ms (RED: compile errors). A8 file previews are rebuilt from the resolved URLs, so renames show (RED confirmed by reverting the line). 128 package tests pass, lint clean.

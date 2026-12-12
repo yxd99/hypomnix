@@ -114,6 +114,34 @@ struct SQLiteKeptRepositoryTests {
         #expect(fileMode == 0o600)
     }
 
+    @Test("A store written by a newer version is refused and left untouched")
+    func newerSchemaRefused() async throws {
+        defer { cleanup() }
+        try await open().save(textRecord("a", number: 1, at: 1_800_000_000))
+        let path = directory.appendingPathComponent("kept.sqlite").path
+        var database: OpaquePointer?
+        #expect(sqlite3_open(path, &database) == SQLITE_OK)
+        #expect(sqlite3_exec(database, "PRAGMA user_version = 2", nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(database)
+
+        #expect(throws: SQLiteError.unsupportedSchema(2)) { try open() }
+
+        #expect(sqlite3_open(path, &database) == SQLITE_OK)
+        var statement: OpaquePointer?
+        sqlite3_prepare_v2(database, "PRAGMA user_version", -1, &statement, nil)
+        #expect(sqlite3_step(statement) == SQLITE_ROW)
+        #expect(sqlite3_column_int(statement, 0) == 2)
+        sqlite3_finalize(statement)
+        sqlite3_close(database)
+    }
+
+    @Test("The connection waits for a busy database instead of failing at once")
+    func busyTimeoutSet() async throws {
+        defer { cleanup() }
+        #expect(try await open().busyTimeoutMilliseconds() == SQLiteKeptRepository.busyTimeout)
+        #expect(SQLiteKeptRepository.busyTimeout > 0)
+    }
+
     @Test("A duplicate accession number fails instead of replacing another kept item")
     func duplicateAccessionRejected() async throws {
         defer { cleanup() }

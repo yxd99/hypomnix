@@ -7,6 +7,8 @@ internal import SQLite3
 enum SQLiteError: Error, Equatable {
     case open(Int32)
     case statement(Int32)
+    /// The store was written by a newer Hypomnix; it is left untouched.
+    case unsupportedSchema(Int32)
 }
 
 /// Stores kept items in SQLite. Only the id, accession number, kind and dates are in clear;
@@ -24,6 +26,10 @@ public actor SQLiteKeptRepository: KeptRepository {
     }
 
     public static let fileName = "kept.sqlite"
+    /// Schema this build reads and writes (`PRAGMA user_version`).
+    static let schemaVersion: Int32 = 1
+    /// How long a write waits for another connection to release the database, in milliseconds.
+    static let busyTimeout: Int32 = 2000
 
     /// Opens (or creates) the default store in Application Support, keyed from the Keychain.
     public static func makeDefault() throws -> (SQLiteKeptRepository, KeychainBackend) {
@@ -52,6 +58,12 @@ public actor SQLiteKeptRepository: KeptRepository {
         guard status == SQLITE_OK, let handle else {
             sqlite3_close(handle)
             throw SQLiteError.open(status)
+        }
+        sqlite3_busy_timeout(handle, Self.busyTimeout)
+        let version = Self.userVersion(handle)
+        guard version <= Self.schemaVersion else {
+            sqlite3_close(handle)
+            throw SQLiteError.unsupportedSchema(version)
         }
         database = handle
         sealer = PayloadSealer(key: key)
@@ -208,7 +220,10 @@ public actor SQLiteKeptRepository: KeptRepository {
             kind: kind,
             contentHash: ContentHash(payload.contentHash),
             representations: representations,
-            previewText: payload.previewText,
+            // File names follow renames; other kinds keep the text stored when they were kept.
+            previewText: kind == .fileReference && !urls.isEmpty
+                ? urls.map(\.lastPathComponent).joined(separator: ", ")
+                : payload.previewText,
             fileURLs: urls
         )
         let item = ClipItem(
@@ -265,10 +280,26 @@ public actor SQLiteKeptRepository: KeptRepository {
         defer { sqlite3_finalize(statement) }
         return sqlite3_step(statement) == SQLITE_ROW ? Int(sqlite3_column_int64(statement, 0)) : 0
     }
+}
 
-    // MARK: SQLite helpers
+// MARK: SQLite helpers
 
+extension SQLiteKeptRepository {
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+    private static func userVersion(_ database: OpaquePointer) -> Int32 {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(database, "PRAGMA user_version", -1, &statement, nil) == SQLITE_OK else { return 0 }
+        defer { sqlite3_finalize(statement) }
+        return sqlite3_step(statement) == SQLITE_ROW ? sqlite3_column_int(statement, 0) : 0
+    }
+
+    /// Test support: the busy timeout of this connection.
+    func busyTimeoutMilliseconds() throws -> Int32 {
+        let statement = try prepare("PRAGMA busy_timeout")
+        defer { sqlite3_finalize(statement) }
+        return sqlite3_step(statement) == SQLITE_ROW ? sqlite3_column_int(statement, 0) : 0
+    }
 
     private static func execute(_ database: OpaquePointer, _ sql: String) throws {
         let status = sqlite3_exec(database, sql, nil, nil, nil)
