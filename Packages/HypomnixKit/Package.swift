@@ -23,6 +23,7 @@ let package = Package(
         .target(name: "Presentation", dependencies: ["Domain", "Application"], swiftSettings: strictSettings),
         .testTarget(name: "DomainTests", dependencies: ["Domain"], swiftSettings: strictSettings),
         .testTarget(name: "ApplicationTests", dependencies: ["Application"], swiftSettings: strictSettings),
+        .testTarget(name: "InfrastructureTests", dependencies: ["Infrastructure"], swiftSettings: strictSettings),
     ],
     swiftLanguageModes: [.v6]
 )
