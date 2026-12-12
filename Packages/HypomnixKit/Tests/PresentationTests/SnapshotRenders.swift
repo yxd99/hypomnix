@@ -145,6 +145,8 @@ struct SettingsSnapshotRenders {
                 // Forms are scroll-backed, which ImageRenderer does not draw: render a real hosting view.
                 let host = NSHostingView(rootView: view)
                 host.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+                host.wantsLayer = true
+                host.layer?.backgroundColor = NSColor.windowBackgroundColor.resolved(scheme)
                 host.frame = NSRect(x: 0, y: 0, width: 520, height: 420)
                 let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
                 window.contentView = host
@@ -159,5 +161,13 @@ struct SettingsSnapshotRenders {
                 )
             }
         }
+    }
+}
+
+private extension NSColor {
+    func resolved(_ scheme: ColorScheme) -> CGColor {
+        var color = cgColor
+        NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance { color = cgColor }
+        return color
     }
 }

@@ -37,3 +37,4 @@ The ten phases come from section 13 of the product brief. This file is the durab
 - Phase 4: the Debug ad-hoc signature shows no hardened-runtime flag; verify with Developer ID signing in phase 10. The bundle id `app.hypomnix.Hypomnix` is a placeholder until the owner confirms it.
 - Phase 6: open verifier advisories A3 and A5 to A8 (`odd/tasks/kept-persistence.md`).
 - Phase 7: keyboard, keep animation, VoiceOver and Increase Contrast not yet checked by hand; keep and release use SF Symbols stand-ins; a re-copied kept item returns to its first-copy order after relaunch; re-copying several files writes only the first URL.
+- Licensing: PolyForm Noncommercial 1.0.0. Phase 10 must ship `LICENSE.md` (with its Required Notice) inside the app bundle and the cask.

@@ -325,10 +325,12 @@ struct AboutPane: View {
             Text("Your memory, within reach.").font(.title3).foregroundStyle(.secondary)
             Text("Version \(model.version) (\(model.build))").font(.callout).foregroundStyle(.secondary)
                 .textSelection(.enabled)
-            Link(
-                "Source code",
-                destination: URL(string: "https://github.com/yxd99/hypomnix")!
-            )
+            HStack(spacing: Space.xlarge) {
+                Link("Source code", destination: URL(string: "https://github.com/yxd99/hypomnix")!)
+                Link("License", destination: URL(string: "https://github.com/yxd99/hypomnix/blob/main/LICENSE.md")!)
+            }
+            Text("Free to use, change and share. Not for sale.")
+                .font(.callout).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Space.xxxlarge * 2)

@@ -40,3 +40,7 @@ UI changes: render `ImageRenderer` snapshots with `SNAPSHOT_DIR=<dir> swift test
 - Test first: write the failing test, then the fix.
 - Conventional commits, no AI attribution. Work on a feature branch; push, PR and merge are the owner's decisions.
 - CI (`.github/workflows/ci.yml`) runs gitleaks, lint, package tests and the app build on every PR. Actions must be pinned by SHA.
+
+## License
+
+PolyForm Noncommercial 1.0.0 (`LICENSE.md`): source-available, free to use, change and share for noncommercial purposes; selling is not allowed. Do not call it "open source" (it is not OSI-approved). Every distribution must carry the license and its `Required Notice:` line (phase 10: include `LICENSE.md` in the app bundle and the cask).
