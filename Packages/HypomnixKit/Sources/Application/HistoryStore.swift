@@ -168,6 +168,15 @@ public actor HistoryStore {
         publish()
     }
 
+    /// Permanently deletes every kept item, from disk first. Stops at the first disk failure;
+    /// items not yet deleted stay kept.
+    public func deleteAllKept() async throws(StoreError) {
+        let kept = history.items.filter(\.isKept).map(\.id)
+        for id in kept {
+            try await remove(id)
+        }
+    }
+
     public func clearTemporaries() {
         release(history.removeAllTemporaries())
         publish()

@@ -105,3 +105,69 @@ struct SnapshotRenders {
         }
     }
 }
+
+@MainActor
+private final class NoSettingsActions: SettingsActions {
+    func apply(_: Preferences) {}
+    func setLaunchAtLogin(_: Bool) throws {}
+    func requestNotificationPermission() async -> Bool { true }
+    func clearTemporaries() async {}
+    func deleteAllKept() async throws {}
+}
+
+@MainActor
+@Suite("Settings snapshot renders")
+struct SettingsSnapshotRenders {
+    @Test("Render Settings panes in light and dark")
+    func render() throws {
+        guard let directory = ProcessInfo.processInfo.environment["SNAPSHOT_DIR"] else { return }
+        let model = SettingsViewModel(preferences: Preferences(), launchAtLogin: true, actions: NoSettingsActions())
+        model.updateCounts(kept: 5, temporary: 14)
+        model.clipboardAccess = .allowed
+        model.storageLocation = URL(fileURLWithPath: "/Users/demo/Library/Application Support/Hypomnix/kept.sqlite")
+        model.version = "0.1.0"
+        model.build = "1"
+        let panes: [(String, AnyView)] = [
+            ("general", AnyView(GeneralPane(model: model, onOpenNotificationSettings: {}))),
+            (
+                "history",
+                AnyView(HistoryPane(model: model, history: HistoryViewModel(actions: NoActions(), formatter: .live)))
+            ),
+            ("content", AnyView(ContentPane(model: model))),
+            ("privacy", AnyView(PrivacyPane(model: model, onShowInFinder: {}))),
+            ("about", AnyView(AboutPane(model: model))),
+        ]
+        for (name, pane) in panes {
+            for scheme in [ColorScheme.light, .dark] {
+                let view = pane.frame(width: 520, height: 420)
+                    .environment(\.theme, Theme.resolve(scheme))
+                    .environment(\.colorScheme, scheme)
+                // Forms are scroll-backed, which ImageRenderer does not draw: render a real hosting view.
+                let host = NSHostingView(rootView: view)
+                host.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+                host.wantsLayer = true
+                host.layer?.backgroundColor = NSColor.windowBackgroundColor.resolved(scheme)
+                host.frame = NSRect(x: 0, y: 0, width: 520, height: 420)
+                let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+                window.contentView = host
+                host.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+                let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                let png = try #require(rep.representation(using: .png, properties: [:]))
+                try png.write(
+                    to: URL(fileURLWithPath: directory)
+                        .appendingPathComponent("settings-\(name)-\(scheme == .dark ? "dark" : "light").png")
+                )
+            }
+        }
+    }
+}
+
+private extension NSColor {
+    func resolved(_ scheme: ColorScheme) -> CGColor {
+        var color = cgColor
+        NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance { color = cgColor }
+        return color
+    }
+}

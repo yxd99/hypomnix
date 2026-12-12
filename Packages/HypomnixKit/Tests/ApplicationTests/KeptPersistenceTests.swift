@@ -165,4 +165,32 @@ struct KeptPersistenceTests {
         let id = try #require(await store.items.first?.id)
         #expect(try await store.keep(id) == AccessionNumber(1))
     }
+
+    @Test("Delete all kept removes every kept item from memory and disk, keeping temporaries")
+    func deleteAllKept() async throws {
+        let store = try await makeStore()
+        try await store.capture(clip("temporary"))
+        try await store.capture(clip("one"))
+        try await store.capture(clip("two"))
+        for item in await store.items.prefix(2) { _ = try await store.keep(item.id) }
+
+        try await store.deleteAllKept()
+
+        #expect(await store.items.map(\.isKept) == [false])
+        #expect(await repository.records.isEmpty)
+        #expect(await store.payloadCount == 1)
+    }
+
+    @Test("Delete all kept stops on a disk failure and keeps what was not deleted")
+    func deleteAllKeptFailure() async throws {
+        let store = try await makeStore()
+        try await store.capture(clip("one"))
+        let id = try #require(await store.items.first?.id)
+        _ = try await store.keep(id)
+        await repository.setFailWrites(true)
+
+        await #expect(throws: StoreError.storageFailed) { try await store.deleteAllKept() }
+        #expect(await store.items.first?.isKept == true)
+        #expect(await repository.records.count == 1)
+    }
 }

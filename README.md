@@ -18,3 +18,7 @@ A native macOS menu bar clipboard manager. Everything you copy is temporary and 
 xcodegen generate                         # creates Hypomnix.xcodeproj
 swift test --package-path Packages/HypomnixKit
 ```
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). The source is public: you may use, change and share Hypomnix for any noncommercial purpose, but you may not sell it. This is a source-available license, not an OSI-approved open source license.
