@@ -58,7 +58,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Config/AdHoc.entitlements
         # Sparkle EdDSA public key (base64), printed by Sparkle's generate_keys. Not a secret.
         # Empty keeps the updater off; the release workflow refuses to build without it.
-        SPARKLE_PUBLIC_ED_KEY: ""
+        SPARKLE_PUBLIC_ED_KEY: "sjeVoaw1x/A9H42WMn7P/y5Y/sEoXew1s+pkUPrpjbA="
 schemes:
   Hypomnix:
     build:
