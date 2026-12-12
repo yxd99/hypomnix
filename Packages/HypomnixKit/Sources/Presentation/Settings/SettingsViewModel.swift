@@ -11,6 +11,10 @@ public protocol SettingsActions: AnyObject {
     func requestNotificationPermission() async -> Bool
     func clearTemporaries() async
     func deleteAllKept() async throws
+    /// Turns the updater's scheduled checks on or off.
+    func setAutomaticUpdateChecks(_ enabled: Bool)
+    /// Checks for an update now and shows the updater's own progress window.
+    func checkForUpdates()
 }
 
 /// Clipboard access as macOS reports it.
@@ -39,6 +43,8 @@ public final class SettingsViewModel {
     public private(set) var notificationsDenied = false
     public private(set) var keptCount = 0
     public private(set) var temporaryCount = 0
+    public private(set) var automaticUpdateChecks = false
+    public private(set) var canCheckForUpdates = false
     public var clipboardAccess: ClipboardAccessStatus = .systemDefault
     public var storageLocation: URL?
     public var version = ""
@@ -74,6 +80,22 @@ public final class SettingsViewModel {
             launchAtLoginError = "macOS did not accept the change. "
                 + "You can manage it in System Settings › General › Login Items."
         }
+    }
+
+    /// Reads the updater's state, which it may change on its own (the second-launch prompt).
+    public func refreshUpdates(automaticChecks: Bool, canCheck: Bool) {
+        automaticUpdateChecks = automaticChecks
+        canCheckForUpdates = canCheck
+    }
+
+    public func setAutomaticUpdateChecks(_ enabled: Bool) {
+        actions.setAutomaticUpdateChecks(enabled)
+        automaticUpdateChecks = enabled
+    }
+
+    public func checkForUpdates() {
+        guard canCheckForUpdates else { return }
+        actions.checkForUpdates()
     }
 
     public func setNotifications(_ enabled: Bool) async {

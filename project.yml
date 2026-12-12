@@ -1,6 +1,6 @@
 name: Hypomnix
 options:
-  bundleIdPrefix: app.hypomnix
+  bundleIdPrefix: dev.yesidhernandez
   deploymentTarget:
     macOS: "26.0"
   createIntermediateGroups: true
@@ -16,11 +16,17 @@ settings:
 packages:
   HypomnixKit:
     path: Packages/HypomnixKit
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 targets:
   Hypomnix:
     type: application
     platform: macOS
-    sources: [App]
+    sources:
+      - App
+      - path: LICENSE.md
+        buildPhase: resources
     dependencies:
       - package: HypomnixKit
         product: Domain
@@ -30,18 +36,29 @@ targets:
         product: Infrastructure
       - package: HypomnixKit
         product: Presentation
+      - package: Sparkle
     info:
       path: App/Info.plist
       properties:
         LSUIElement: true
         CFBundleDisplayName: Hypomnix
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.productivity
         NSHumanReadableCopyright: ""
+        SUFeedURL: https://github.com/yxd99/hypomnix/releases/latest/download/appcast.xml
+        SUPublicEDKey: $(SPARKLE_PUBLIC_ED_KEY)
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.hypomnix.Hypomnix
+        PRODUCT_BUNDLE_IDENTIFIER: dev.yesidhernandez.Hypomnix
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
+        # Ad-hoc builds need the library-validation exception to load Sparkle. A Developer ID
+        # build overrides this with Config/DeveloperID.entitlements (docs/RELEASING.md).
+        CODE_SIGN_ENTITLEMENTS: Config/AdHoc.entitlements
+        # Sparkle EdDSA public key (base64), printed by Sparkle's generate_keys. Not a secret.
+        # Empty keeps the updater off; the release workflow refuses to build without it.
+        SPARKLE_PUBLIC_ED_KEY: ""
 schemes:
   Hypomnix:
     build:

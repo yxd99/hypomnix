@@ -21,7 +21,10 @@ struct HypomnixApp: App {
                 onShowInFinder: { environment.showStorageInFinder() },
                 onOpenNotificationSettings: { environment.openNotificationSettings() }
             )
-            .onAppear { environment.refreshClipboardAccess() }
+            .onAppear {
+                environment.refreshClipboardAccess()
+                environment.refreshUpdates()
+            }
         }
     }
 }

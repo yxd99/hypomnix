@@ -34,7 +34,7 @@ struct KeychainKeyStore: Sendable {
     let items: any KeychainItems
     let preferDataProtection: Bool
 
-    init(service: String = "app.hypomnix.storage", preferDataProtection: Bool = true) {
+    init(service: String = "dev.yesidhernandez.Hypomnix.storage", preferDataProtection: Bool = true) {
         self.init(items: SecKeychainItems(service: service), preferDataProtection: preferDataProtection)
     }
 

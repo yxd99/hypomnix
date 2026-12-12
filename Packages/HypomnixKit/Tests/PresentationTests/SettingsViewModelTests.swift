@@ -12,6 +12,8 @@ private final class SpySettingsActions: SettingsActions {
     var notificationsGranted = true
     var cleared = 0
     var deletedAll = 0
+    var automaticUpdateChecks: [Bool] = []
+    var updateChecks = 0
 
     func apply(_ preferences: Preferences) { applied.append(preferences) }
     func setLaunchAtLogin(_ enabled: Bool) throws {
@@ -22,6 +24,8 @@ private final class SpySettingsActions: SettingsActions {
     func requestNotificationPermission() async -> Bool { notificationsGranted }
     func clearTemporaries() async { cleared += 1 }
     func deleteAllKept() async throws { deletedAll += 1 }
+    func setAutomaticUpdateChecks(_ enabled: Bool) { automaticUpdateChecks.append(enabled) }
+    func checkForUpdates() { updateChecks += 1 }
 }
 
 @MainActor
@@ -75,5 +79,29 @@ struct SettingsViewModelTests {
         model.setLaunchAtLogin(false)
         #expect(model.launchAtLogin)
         #expect(model.launchAtLoginError != nil)
+    }
+
+    @Test("The automatic update toggle reaches the updater and the model")
+    func automaticUpdates() {
+        let actions = SpySettingsActions()
+        let model = model(actions)
+        #expect(!model.automaticUpdateChecks)
+        model.setAutomaticUpdateChecks(true)
+        #expect(model.automaticUpdateChecks)
+        #expect(actions.automaticUpdateChecks == [true])
+        model.refreshUpdates(automaticChecks: false, canCheck: true)
+        #expect(!model.automaticUpdateChecks)
+        #expect(actions.automaticUpdateChecks == [true])
+    }
+
+    @Test("Check for updates runs only when the updater can check")
+    func checkForUpdates() {
+        let actions = SpySettingsActions()
+        let model = model(actions)
+        model.checkForUpdates()
+        #expect(actions.updateChecks == 0)
+        model.refreshUpdates(automaticChecks: false, canCheck: true)
+        model.checkForUpdates()
+        #expect(actions.updateChecks == 1)
     }
 }
