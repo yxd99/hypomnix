@@ -47,10 +47,10 @@ Reference numbers from the phase 9 measurements (`odd/tasks/quality.md`, L15): a
 
 Needs the Sparkle key set up (`docs/RELEASING.md`) and two tagged releases, for example `v0.1.0` then `v0.1.1`.
 
-- [ ] Download `Hypomnix-0.1.0.zip` from the release page; `shasum -a 256 -c Hypomnix-0.1.0.zip.sha256` prints `OK`.
-- [ ] First open is blocked; System Settings › Privacy & Security › Open Anyway opens it; the H appears in the menu bar.
-- [ ] Settings › About shows version 0.1.0; `Contents/Resources/LICENSE.md` is inside the app.
-- [ ] Keep an item, quit and open again: Sparkle asks on this second launch whether to check automatically; the answer shows in Settings › General.
-- [ ] After `v0.1.1` is published, Settings › General › Check for Updates… offers 0.1.1, installs it and relaunches; About shows 0.1.1.
-- [ ] After the update the kept item is still there. Write down whether macOS asked for Keychain access (expected once, choose Always Allow).
-- [ ] Little Snitch or `nettop` before the second-launch answer: no connection from Hypomnix.
+- [x] Download `Hypomnix-0.1.0.zip` from the release page; `shasum -a 256 -c Hypomnix-0.1.0.zip.sha256` prints `OK`.
+- [x] First open is blocked; System Settings › Privacy & Security › Open Anyway opens it; the H appears in the menu bar.
+- [x] Settings › About shows version 0.1.0; `Contents/Resources/LICENSE.md` is inside the app.
+- [x] Keep an item, quit and open again: Sparkle asks on this second launch whether to check automatically; the answer shows in Settings › General.
+- [x] After `v0.1.1` is published, Settings › General › Check for Updates… offers 0.1.1, installs it and relaunches; About shows 0.1.1.
+- [x] After the update the kept item is still there. Write down whether macOS asked for Keychain access (expected once, choose Always Allow).
+- [x] Little Snitch or `nettop` before the second-launch answer: no connection from Hypomnix.
