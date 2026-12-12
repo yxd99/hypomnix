@@ -24,6 +24,8 @@ public actor HistoryStore {
     private var isRestored: Bool
     /// Items with a disk write in progress; other mutations of them wait for it to finish.
     private var inFlight: Set<UUID> = []
+    /// When each kept item was kept, so re-sealing its row after a re-copy keeps that date.
+    private var keptDates: [UUID: Date] = [:]
 
     public init(
         capacity: HistoryCapacity = .default,
@@ -56,7 +58,7 @@ public actor HistoryStore {
     }
 
     @discardableResult
-    public func capture(_ clip: CapturedClip) -> InsertOutcome {
+    public func capture(_ clip: CapturedClip) async -> InsertOutcome {
         let item = ClipItem(kind: clip.kind, contentHash: clip.contentHash, capturedAt: now())
         let outcome = history.insert(item)
         switch outcome {
@@ -64,10 +66,13 @@ public actor HistoryStore {
             payloads[item.id] = clip
             release(evicted)
             release(enforceTemporaryByteBudget(sparing: item.id))
-        case .promotedExisting, .rejected:
-            break
+            publish()
+        case let .promotedExisting(id):
+            publish()
+            await persistOrder(of: id)
+        case .rejected:
+            publish()
         }
-        publish()
         return outcome
     }
 
@@ -97,6 +102,7 @@ public actor HistoryStore {
         for record in unique.sorted(by: { $0.item.capturedAt < $1.item.capturedAt }) {
             if case .added = history.insert(record.item) {
                 payloads[record.item.id] = record.clip
+                keptDates[record.item.id] = record.keptAt
                 restored += 1
             }
         }
@@ -125,13 +131,15 @@ public actor HistoryStore {
         guard let item = history.items.first(where: { $0.id == id }), let clip = payloads[id] else {
             throw .history(.notFound)
         }
+        let keptAt = now()
         do {
-            try await repository.save(KeptRecord(item: item, clip: clip, keptAt: now()))
+            try await repository.save(KeptRecord(item: item, clip: clip, keptAt: keptAt))
         } catch {
             try? history.release(id)
             publish()
             throw .storageFailed
         }
+        keptDates[id] = keptAt
         return number
     }
 
@@ -178,15 +186,27 @@ public actor HistoryStore {
         publish()
     }
 
-    /// Moves an item to the top as the current copy. In memory only: a kept item's stored order
-    /// still follows when it was first copied.
-    public func promote(_ id: UUID) throws(StoreError) {
+    /// Moves an item to the top as the current copy. A kept item's new date is also stored, so
+    /// the order survives a relaunch.
+    public func promote(_ id: UUID) async throws(StoreError) {
         do {
             try history.promote(id, at: now())
         } catch {
             throw .history(error)
         }
         publish()
+        await persistOrder(of: id)
+    }
+
+    /// Re-seals a kept item's row with its new copy date. Best effort: a failure only loses the
+    /// new order, never the item. Skipped while another disk write for the item is in progress.
+    private func persistOrder(of id: UUID) async {
+        guard let repository, !inFlight.contains(id),
+              let item = history.items.first(where: { $0.id == id }), item.isKept,
+              let clip = payloads[id], let keptAt = keptDates[id] else { return }
+        inFlight.insert(id)
+        defer { inFlight.remove(id) }
+        try? await repository.save(KeptRecord(item: item, clip: clip, keptAt: keptAt))
     }
 
     /// Permanently deletes every kept item, from disk first. Stops at the first disk failure;
@@ -254,6 +274,7 @@ public actor HistoryStore {
     private func release(_ ids: [UUID]) {
         for id in ids {
             payloads[id] = nil
+            keptDates[id] = nil
         }
     }
 

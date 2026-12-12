@@ -23,7 +23,7 @@ Objective: security audit, fixes for every carried-over advisory and bug, CPU an
 - [x] T5 S5: A6. inline (high risk: security) — 121af78, verifier PASS (L12)
 - [x] T6 S6: A7. inline — see L7
 - [x] T7 S7: A8. inline — see L7
-- [ ] T8 S8: re-copied kept order. inline
+- [x] T8 S8: re-copied kept order. inline — see L13
 - [ ] T9 S9: multi-file re-copy. inline
 - [ ] T10 S10: Instruments measurements. inline
 - [ ] T11 S11: optimizations justified by T10. inline
@@ -42,3 +42,4 @@ Objective: security audit, fixes for every carried-over advisory and bug, CPU an
 - L10 2026-12-12 user: "si, vamos con la opción 1" (A6: authenticate the highest-number counter and document the replay limit; no Keychain anti-rollback counter).
 - L11 T5 evidence: the counter is tagged with HMAC-SHA256 (key derived from the storage key with HKDF, info "hypomnix.meta.v1") in a new table meta_tags; a missing or invalid tag makes the counter 0, and loadAll returns the max of the verified counter and the authenticated rows. No legacy path for untagged stores: the app was never distributed. Replay limit documented in SECURITY.md (Known limits). RED: edited counter returned 999; GREEN: 134 package tests, lint clean.
 - L12 Independent verifier (T5): PASS, 5 of 5 checks, 10 SQLite repository tests pass. Advisories, both accepted: a tampered counter plus a deleted top row lets that deleted number be reused (the documented replay limit, L10); a store from before 121af78 has no tag, so its counter reads 0 until the next keep (no distributed store exists).
+- L13 T8 evidence: HistoryStore.promote and a re-capture of a kept item's content now re-seal its row with the new copy date and the original kept date (kept dates held in memory from restore and keep); best effort, skipped while another write for the item is in progress. capture and promote became async (all callers already awaited). RED: 2 failed expectations; GREEN: 136 package tests, lint clean, app builds.
