@@ -15,16 +15,28 @@ struct SystemPasteboardTests {
         defer { raw.releaseGlobally() }
         let before = pasteboard.changeCount
 
-        let after = pasteboard.write([
+        let after = pasteboard.write([[
             PasteboardType.plainText: Data("hello".utf8),
             PasteboardType.hypomnixOrigin: Data(),
-        ])
+        ]])
 
         #expect(after > before)
         #expect(after == pasteboard.changeCount)
         let item = pasteboard.readSnapshot().items.first
         #expect(item?.data[PasteboardType.plainText] == Data("hello".utf8))
         #expect(item?.data[PasteboardType.hypomnixOrigin] != nil)
+    }
+
+    @Test("Several items are written as separate pasteboard items")
+    func writesSeveralItems() {
+        let pasteboard = SystemPasteboard(pasteboard: raw)
+        defer { raw.releaseGlobally() }
+        let urls = ["file:///tmp/a.txt", "file:///tmp/b.txt"]
+
+        _ = pasteboard.write(urls.map { [PasteboardType.fileURL: Data($0.utf8)] })
+
+        #expect(pasteboard.readSnapshot().items.compactMap { $0.data[PasteboardType.fileURL] } == urls
+            .map { Data($0.utf8) })
     }
 
     @Test("Marker types are reported without reading their data")

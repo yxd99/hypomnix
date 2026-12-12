@@ -19,8 +19,8 @@ private final class FakePasteboard: PasteboardPort {
         return PasteboardSnapshot(changeCount: changeCount, items: current.map(PasteboardItemSnapshot.init))
     }
 
-    func write(_ representations: [String: Data]) -> Int {
-        set([representations])
+    func write(_ items: [[String: Data]]) -> Int {
+        set(items)
         return changeCount
     }
 }
@@ -82,6 +82,22 @@ struct ClipboardMonitorTests {
         #expect(pasteboard.current.first?[PasteboardType.plainText] == Data("one".utf8))
     }
 
+    @Test("Re-copying several files writes every file, one pasteboard item each")
+    func recopyWritesEveryFile() async throws {
+        let monitor = makeMonitor(policy: CapturePolicy(captureFiles: true))
+        let urls = ["file:///tmp/a.txt", "file:///tmp/b.txt"]
+        pasteboard.set(urls.map { [PasteboardType.fileURL: Data($0.utf8)] })
+        await monitor.poll()
+        let id = try #require(await store.items.first?.id)
+
+        try await monitor.copy(id)
+
+        #expect(pasteboard.current.compactMap { $0[PasteboardType.fileURL] } == urls.map { Data($0.utf8) })
+        #expect(pasteboard.current.first?[PasteboardType.hypomnixOrigin] != nil)
+        await monitor.poll()
+        #expect(await store.items.count == 1)
+    }
+
     @Test("Re-copy of a missing item fails")
     func copyMissing() async {
         let monitor = makeMonitor()
@@ -127,5 +143,5 @@ struct ClipboardMonitorLifecycleTests {
 private final class StubPasteboard: PasteboardPort {
     let changeCount = 0
     func readSnapshot() -> PasteboardSnapshot { PasteboardSnapshot(changeCount: 0, items: []) }
-    func write(_: [String: Data]) -> Int { 0 }
+    func write(_: [[String: Data]]) -> Int { 0 }
 }

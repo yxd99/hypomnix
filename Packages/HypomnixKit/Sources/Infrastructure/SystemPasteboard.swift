@@ -57,13 +57,16 @@ public final class SystemPasteboard: PasteboardPort {
         return PasteboardType.images.first(where: present.contains).map { [$0] } ?? []
     }
 
-    public func write(_ representations: [String: Data]) -> Int {
+    public func write(_ items: [[String: Data]]) -> Int {
         pasteboard.clearContents()
-        let item = NSPasteboardItem()
-        for (type, data) in representations {
-            item.setData(data, forType: NSPasteboard.PasteboardType(type))
+        let objects = items.map { representations in
+            let item = NSPasteboardItem()
+            for (type, data) in representations {
+                item.setData(data, forType: NSPasteboard.PasteboardType(type))
+            }
+            return item
         }
-        pasteboard.writeObjects([item])
+        pasteboard.writeObjects(objects)
         return pasteboard.changeCount
     }
 }
