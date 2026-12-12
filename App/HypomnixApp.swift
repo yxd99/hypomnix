@@ -15,9 +15,13 @@ struct HypomnixApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            // Settings panes arrive in Phase 8.
-            Text("Settings")
-                .frame(width: 420, height: 240)
+            SettingsView(
+                model: environment.settings,
+                history: environment.history,
+                onShowInFinder: { environment.showStorageInFinder() },
+                onOpenNotificationSettings: { environment.openNotificationSettings() }
+            )
+            .onAppear { environment.refreshClipboardAccess() }
         }
     }
 }
