@@ -80,7 +80,7 @@ struct KeyMigrationTests {
     }
 
     @Test("If the login keychain cannot be read, no new key is made")
-    func unreadableLoginMakesNoKey() throws {
+    func unreadableLoginMakesNoKey() {
         let items = FakeKeychainItems()
         items[.login] = oldKey
         items.failLoginRead = errSecInteractionNotAllowed

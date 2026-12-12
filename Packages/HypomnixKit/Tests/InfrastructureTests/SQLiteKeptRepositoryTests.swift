@@ -114,6 +114,19 @@ struct SQLiteKeptRepositoryTests {
         #expect(fileMode == 0o600)
     }
 
+    @Test("An edited highest-number counter on disk is ignored")
+    func editedCounterIgnored() async throws {
+        defer { cleanup() }
+        try await open().save(textRecord("a", number: 3, at: 1_800_000_000))
+        var database: OpaquePointer?
+        let path = directory.appendingPathComponent("kept.sqlite").path
+        #expect(sqlite3_open(path, &database) == SQLITE_OK)
+        #expect(sqlite3_exec(database, "UPDATE meta SET value = 999", nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(database)
+
+        #expect(try await open().loadAll().highestAccession == 3)
+    }
+
     @Test("A store written by a newer version is refused and left untouched")
     func newerSchemaRefused() async throws {
         defer { cleanup() }
