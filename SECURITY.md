@@ -16,6 +16,10 @@ Include the affected version, macOS version, steps to reproduce, and the impact 
 - Clipboard content is never written to logs.
 - Items marked concealed or transient by other apps (for example password managers) are not captured.
 
+## Known limits
+
+- A program running as the same macOS user can write to Hypomnix's files. It cannot read or forge kept items (every row is authenticated), and an edited highest-number counter is ignored, but it can put back an older copy of the database, so a kept item that was deleted can reappear. Detecting that would need a counter outside the file; it is not implemented.
+
 ## Supported versions
 
 Only the latest released version receives security fixes.

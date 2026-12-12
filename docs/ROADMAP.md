@@ -29,7 +29,7 @@ The ten phases come from section 13 of the product brief. This file is the durab
 | 6 | Encrypted persistence | Keychain key, AES-GCM, SQLite, file bookmarks | Round-trip test; temporary items are never written | Done, PR #3 (`odd/tasks/kept-persistence.md`) |
 | 7 | Native interface | Menu bar popover and its states | Parity with the approved design; keyboard and VoiceOver | In review, PR #4 (`odd/tasks/native-ui.md`) |
 | 8 | macOS integration | Settings window, launch at login (SMAppService), notifications | Every settings section works | In progress (`odd/tasks/macos-integration.md`) |
-| 9 | Quality | Security audit, Instruments measurements | No serious findings; CPU and memory use measured | Not started |
+| 9 | Quality | Security audit, Instruments measurements | No serious findings; CPU and memory use measured | Done on branch, manual checklist passed (`odd/tasks/quality.md`, `docs/MANUAL-CHECKLIST.md`) |
 | 10 | Distribution | Developer ID signing, notarization, cask in the owner's tap, GitHub Actions | `brew install --cask hypomnix` works | Not started |
 
 ## Carried over
@@ -37,4 +37,5 @@ The ten phases come from section 13 of the product brief. This file is the durab
 - Phase 4: the Debug ad-hoc signature shows no hardened-runtime flag; verify with Developer ID signing in phase 10. The bundle id `app.hypomnix.Hypomnix` is a placeholder until the owner confirms it.
 - Phase 6: open verifier advisories A3 and A5 to A8 (`odd/tasks/kept-persistence.md`).
 - Phase 7: keyboard, keep animation, VoiceOver and Increase Contrast not yet checked by hand; keep and release use SF Symbols stand-ins; a re-copied kept item returns to its first-copy order after relaunch; re-copying several files writes only the first URL.
+- &
 - Licensing: PolyForm Noncommercial 1.0.0. Phase 10 must ship `LICENSE.md` (with its Required Notice) inside the app bundle and the cask.

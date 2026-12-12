@@ -6,8 +6,8 @@ internal import os
 public protocol PasteboardPort: AnyObject {
     var changeCount: Int { get }
     func readSnapshot() -> PasteboardSnapshot
-    /// Replaces the pasteboard contents and returns the new change count.
-    func write(_ representations: [String: Data]) -> Int
+    /// Replaces the pasteboard contents with these items and returns the new change count.
+    func write(_ items: [[String: Data]]) -> Int
 }
 
 public enum CopyError: Error, Hashable, Sendable {
@@ -91,9 +91,14 @@ public final class ClipboardMonitor {
     /// Writes an entry back to the pasteboard, tagged so it is not captured again.
     public func copy(_ id: UUID) async throws(CopyError) {
         guard let clip = await store.payload(for: id) else { throw .notFound }
-        var representations = clip.representations
-        representations[PasteboardType.hypomnixOrigin] = Data()
-        ownChangeCount = pasteboard.write(representations)
+        // Several files go back as one item each, the way Finder writes them.
+        var items = if clip.kind == .fileReference, clip.fileURLs.count > 1 {
+            clip.fileURLs.map { [PasteboardType.fileURL: Data($0.absoluteString.utf8)] }
+        } else {
+            [clip.representations]
+        }
+        items[0][PasteboardType.hypomnixOrigin] = Data()
+        ownChangeCount = pasteboard.write(items)
         // What is on the pasteboard is the current item: show it at the top.
         try? await store.promote(id)
     }

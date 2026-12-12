@@ -11,11 +11,16 @@ private func clip(_ text: String) throws -> CapturedClip {
     return try #require(ClipExtractor.extract(snapshot, policy: CapturePolicy()).capturedClip)
 }
 
-private func makeStore(capacity: Int = 25) throws -> HistoryStore {
+private func makeStore(
+    capacity: Int = 25,
+    temporaryByteBudget: Int = HistoryStore.defaultTemporaryByteBudget
+) throws -> HistoryStore {
     let limit = try #require(HistoryCapacity(capacity))
     let start = Date(timeIntervalSince1970: 1_800_000_000)
     let ticks = Counter()
-    return HistoryStore(capacity: limit) { start.addingTimeInterval(TimeInterval(ticks.next())) }
+    return HistoryStore(capacity: limit, temporaryByteBudget: temporaryByteBudget) {
+        start.addingTimeInterval(TimeInterval(ticks.next()))
+    }
 }
 
 private final class Counter: @unchecked Sendable {
@@ -52,6 +57,54 @@ struct HistoryStoreTests {
 
         #expect(await store.payload(for: firstID) == nil)
         #expect(await store.payloadCount == 1)
+    }
+
+    @Test("The default memory budget for temporary content is 64 MiB")
+    func defaultTemporaryByteBudget() {
+        #expect(HistoryStore.defaultTemporaryByteBudget == 64 * 1024 * 1024)
+    }
+
+    @Test("Over the memory budget, the oldest temporaries are dropped and the newest stays")
+    func memoryBudgetEvictsOldestTemporaries() async throws {
+        let first = try clip("aaaaaaaa")
+        let second = try clip("bbbbbbbb")
+        let third = try clip("cccccccc")
+        let store = try makeStore(temporaryByteBudget: second.byteCount + third.byteCount)
+        await store.capture(first)
+        let firstID = try #require(await store.items.first?.id)
+        await store.capture(second)
+        await store.capture(third)
+
+        let items = await store.items
+        #expect(items.map(\.contentHash) == [third.contentHash, second.contentHash])
+        #expect(await store.payload(for: firstID) == nil)
+        #expect(await store.temporaryByteCount == second.byteCount + third.byteCount)
+    }
+
+    @Test("A clip larger than the whole budget stays alone, as the current copy")
+    func memoryBudgetKeepsNewestEvenIfLarge() async throws {
+        let small = try clip("a")
+        let large = try clip(String(repeating: "x", count: 64))
+        let store = try makeStore(temporaryByteBudget: 8)
+        await store.capture(small)
+        await store.capture(large)
+
+        #expect(await store.items.map(\.contentHash) == [large.contentHash])
+    }
+
+    @Test("Kept items are never dropped by the memory budget")
+    func memoryBudgetNeverDropsKept() async throws {
+        let first = try clip("aaaaaaaa")
+        let second = try clip("bbbbbbbb")
+        let store = try makeStore(temporaryByteBudget: first.byteCount)
+        await store.capture(first)
+        let firstID = try #require(await store.items.first?.id)
+        try await store.keep(firstID)
+        await store.capture(second)
+
+        #expect(await store.items.count == 2)
+        #expect(await store.payload(for: firstID) != nil)
+        #expect(await store.temporaryByteCount == second.byteCount)
     }
 
     @Test("Duplicates do not store a second payload")

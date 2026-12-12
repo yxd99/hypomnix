@@ -7,6 +7,8 @@ internal import SQLite3
 enum SQLiteError: Error, Equatable {
     case open(Int32)
     case statement(Int32)
+    /// The store was written by a newer Hypomnix; it is left untouched.
+    case unsupportedSchema(Int32)
 }
 
 /// Stores kept items in SQLite. Only the id, accession number, kind and dates are in clear;
@@ -14,6 +16,8 @@ enum SQLiteError: Error, Equatable {
 public actor SQLiteKeptRepository: KeptRepository {
     private let database: OpaquePointer
     private let sealer: PayloadSealer
+    /// Authenticates the highest-number counter, which is not part of any sealed row.
+    private let counterKey: SymmetricKey
     private let bookmarker: any FileBookmarking
 
     /// `~/Library/Application Support/Hypomnix`, where the default store lives.
@@ -24,6 +28,10 @@ public actor SQLiteKeptRepository: KeptRepository {
     }
 
     public static let fileName = "kept.sqlite"
+    /// Schema this build reads and writes (`PRAGMA user_version`).
+    static let schemaVersion: Int32 = 1
+    /// How long a write waits for another connection to release the database, in milliseconds.
+    static let busyTimeout: Int32 = 2000
 
     /// Opens (or creates) the default store in Application Support, keyed from the Keychain.
     public static func makeDefault() throws -> (SQLiteKeptRepository, KeychainBackend) {
@@ -53,8 +61,17 @@ public actor SQLiteKeptRepository: KeptRepository {
             sqlite3_close(handle)
             throw SQLiteError.open(status)
         }
+        sqlite3_busy_timeout(handle, Self.busyTimeout)
+        let version = Self.userVersion(handle)
+        guard version <= Self.schemaVersion else {
+            sqlite3_close(handle)
+            throw SQLiteError.unsupportedSchema(version)
+        }
         database = handle
         sealer = PayloadSealer(key: key)
+        counterKey = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: key, info: Data("hypomnix.meta.v1".utf8), outputByteCount: 32
+        )
         self.bookmarker = bookmarker
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
         try Self.execute(handle, """
@@ -68,6 +85,7 @@ public actor SQLiteKeptRepository: KeptRepository {
             sealed BLOB NOT NULL
         );
         CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS meta_tags (key TEXT PRIMARY KEY, tag BLOB NOT NULL);
         PRAGMA user_version = 1;
         """)
     }
@@ -131,7 +149,15 @@ public actor SQLiteKeptRepository: KeptRepository {
         for (record, bookmarks) in refreshes {
             try? save(record, bookmarks: bookmarks)
         }
-        return try KeptSnapshot(records: records, highestAccession: highestAccession(), unreadableCount: unreadable)
+        let highestRow = records.compactMap { record -> Int? in
+            if case let .kept(number) = record.item.retention { return number.value }
+            return nil
+        }.max() ?? 0
+        return try KeptSnapshot(
+            records: records,
+            highestAccession: max(highestAccession(), highestRow),
+            unreadableCount: unreadable
+        )
     }
 
     // MARK: Rows
@@ -168,14 +194,7 @@ public actor SQLiteKeptRepository: KeptRepository {
                 sqlite3_bind_blob(insert, 6, bytes.baseAddress, Int32(bytes.count), Self.transient)
             }
             try step(insert)
-
-            let mark = try prepare("""
-            INSERT INTO meta (key, value) VALUES ('highest_accession', ?)
-            ON CONFLICT(key) DO UPDATE SET value = max(value, excluded.value)
-            """)
-            defer { sqlite3_finalize(mark) }
-            sqlite3_bind_int64(mark, 1, Int64(row.accession))
-            try step(mark)
+            try writeHighestAccession(max(highestAccession(), row.accession))
             try Self.execute(database, "COMMIT")
         } catch {
             try? Self.execute(database, "ROLLBACK")
@@ -208,7 +227,10 @@ public actor SQLiteKeptRepository: KeptRepository {
             kind: kind,
             contentHash: ContentHash(payload.contentHash),
             representations: representations,
-            previewText: payload.previewText,
+            // File names follow renames; other kinds keep the text stored when they were kept.
+            previewText: kind == .fileReference && !urls.isEmpty
+                ? urls.map(\.lastPathComponent).joined(separator: ", ")
+                : payload.previewText,
             fileURLs: urls
         )
         let item = ClipItem(
@@ -259,16 +281,71 @@ public actor SQLiteKeptRepository: KeptRepository {
         }
         return files
     }
+}
 
+// MARK: Highest-number counter
+
+extension SQLiteKeptRepository {
+    /// The highest accession ever stored, or 0 when the counter is missing or does not verify.
+    /// Restore also takes the highest number of the (authenticated) rows, so an edited or deleted
+    /// counter can never lower the next number below a kept item's.
     private func highestAccession() throws -> Int {
-        let statement = try prepare("SELECT value FROM meta WHERE key = 'highest_accession'")
+        let statement = try prepare("""
+        SELECT meta.value, meta_tags.tag FROM meta JOIN meta_tags ON meta.key = meta_tags.key
+        WHERE meta.key = 'highest_accession'
+        """)
         defer { sqlite3_finalize(statement) }
-        return sqlite3_step(statement) == SQLITE_ROW ? Int(sqlite3_column_int64(statement, 0)) : 0
+        guard sqlite3_step(statement) == SQLITE_ROW, let bytes = sqlite3_column_blob(statement, 1) else { return 0 }
+        let value = Int(sqlite3_column_int64(statement, 0))
+        let tag = Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, 1)))
+        return HMAC<SHA256>.isValidAuthenticationCode(tag, authenticating: counterMessage(value), using: counterKey)
+            ? value : 0
     }
 
-    // MARK: SQLite helpers
+    private func writeHighestAccession(_ value: Int) throws {
+        let mark = try prepare("""
+        INSERT INTO meta (key, value) VALUES ('highest_accession', ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        """)
+        defer { sqlite3_finalize(mark) }
+        sqlite3_bind_int64(mark, 1, Int64(value))
+        try step(mark)
 
+        let tag = Data(HMAC<SHA256>.authenticationCode(for: counterMessage(value), using: counterKey))
+        let sign = try prepare("""
+        INSERT INTO meta_tags (key, tag) VALUES ('highest_accession', ?)
+        ON CONFLICT(key) DO UPDATE SET tag = excluded.tag
+        """)
+        defer { sqlite3_finalize(sign) }
+        _ = tag.withUnsafeBytes { bytes in
+            sqlite3_bind_blob(sign, 1, bytes.baseAddress, Int32(bytes.count), Self.transient)
+        }
+        try step(sign)
+    }
+
+    private func counterMessage(_ value: Int) -> Data {
+        Data("v1|highest_accession|\(value)".utf8)
+    }
+}
+
+// MARK: SQLite helpers
+
+extension SQLiteKeptRepository {
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+    private static func userVersion(_ database: OpaquePointer) -> Int32 {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(database, "PRAGMA user_version", -1, &statement, nil) == SQLITE_OK else { return 0 }
+        defer { sqlite3_finalize(statement) }
+        return sqlite3_step(statement) == SQLITE_ROW ? sqlite3_column_int(statement, 0) : 0
+    }
+
+    /// Test support: the busy timeout of this connection.
+    func busyTimeoutMilliseconds() throws -> Int32 {
+        let statement = try prepare("PRAGMA busy_timeout")
+        defer { sqlite3_finalize(statement) }
+        return sqlite3_step(statement) == SQLITE_ROW ? sqlite3_column_int(statement, 0) : 0
+    }
 
     private static func execute(_ database: OpaquePointer, _ sql: String) throws {
         let status = sqlite3_exec(database, sql, nil, nil, nil)
