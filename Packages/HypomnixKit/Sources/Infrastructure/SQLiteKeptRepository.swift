@@ -16,14 +16,20 @@ public actor SQLiteKeptRepository: KeptRepository {
     private let sealer: PayloadSealer
     private let bookmarker: any FileBookmarking
 
+    /// `~/Library/Application Support/Hypomnix`, where the default store lives.
+    public static func defaultDirectory() throws -> URL {
+        try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        ).appendingPathComponent("Hypomnix", isDirectory: true)
+    }
+
+    public static let fileName = "kept.sqlite"
+
     /// Opens (or creates) the default store in Application Support, keyed from the Keychain.
     public static func makeDefault() throws -> (SQLiteKeptRepository, KeychainBackend) {
-        let support = try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        )
         let (key, backend) = try KeychainKeyStore().keyAndBackend()
         let repository = try SQLiteKeptRepository(
-            directory: support.appendingPathComponent("Hypomnix", isDirectory: true),
+            directory: defaultDirectory(),
             key: key,
             bookmarker: SystemFileBookmarker()
         )
@@ -38,7 +44,7 @@ public actor SQLiteKeptRepository: KeptRepository {
             attributes: [.posixPermissions: 0o700]
         )
         try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
-        let path = directory.appendingPathComponent("kept.sqlite").path
+        let path = directory.appendingPathComponent(Self.fileName).path
 
         var handle: OpaquePointer?
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX
