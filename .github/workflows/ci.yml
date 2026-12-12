@@ -23,7 +23,9 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
       - name: Tools
-        run: brew install xcodegen swiftlint swiftformat
+        run: brew install xcodegen swiftlint swiftformat gitleaks
+      - name: Secret scan
+        run: gitleaks git --redact --no-banner --exit-code 1 .
       - name: Lint
         run: |
           swiftlint lint --strict
