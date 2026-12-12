@@ -16,7 +16,7 @@ Objective: security audit, fixes for every carried-over advisory and bug, CPU an
 - S12 Manual checklist for the owner: keyboard, keep animation, VoiceOver, Increase Contrast (phase 7); launch at login, notification prompt, appearance switch, capacity change on a full table (phase 8).
 
 ## Tasks
-- [ ] T1 S1: security audit with the security-audit skill, findings recorded in Log. delegated (mapping trigger: whole-codebase read)
+- [x] T1 S1: security audit with the security-audit skill, findings recorded in Log. delegated (mapping trigger: whole-codebase read) — L3
 - [ ] T2 S2: fix serious findings. inline
 - [ ] T3 S3: A3. inline
 - [ ] T4 S4: A5 key migration (high risk: stored data, Keychain; independent verifier). inline
@@ -32,3 +32,4 @@ Objective: security audit, fixes for every carried-over advisory and bug, CPU an
 ## Log
 - L1 2026-12-12 user: "comienza la fase 9"
 - L2 2026-12-12 user: "Si, metamos todo de una vez que sea alcance de la fase 9" (all carried-over items of phases 6 and 7 are in scope).
+- L3 2026-12-12 T1 audit (security-audit skill, unit review mode, commit 7645d98, 4 of 4 units, second check, cross-unit pass round 1, history lens; report kept outside the repo in ~/security-audit-skill/hypomnix/run-1/FINAL-REPORT.md). Assumed attacker: another app or same-user process writing the pasteboard or the disk; no network attacker. Result: 0 critical, 0 high, 0 medium, 4 low, all confirmed by the second check: F-ab23b9923f no total byte budget for in-RAM payloads (HistoryStore.swift:51, about capacity x 20 MiB); F-b15990a454 pasteboard data read in full before the size limits (SystemPasteboard.swift:41-43); F-d4e4363a7f image preview decoded on the main actor with no pixel-dimension limit (PreviewPane.swift:133-147); X-da0babc7c8 CI installs Homebrew tools unpinned (ci.yml:26). Stated invariants checked and held: temporary items never written to disk, key only in Keychain and non-synchronizable, AES-GCM with clear columns as context, no privacy-control bypass, logs carry kinds and counts only. Not run (not applicable): lifecycle pass (no sessions or tokens), variant search (no finding at medium or above), entry-point pass, dependency checks (no package dependencies). Roadmap criterion "No serious findings" is met before fixes.
