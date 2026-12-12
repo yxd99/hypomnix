@@ -2,14 +2,14 @@ public import SwiftUI
 
 /// Spacing, radius, size and motion tokens (design proposal §3 and §10).
 public enum Space {
-    public static let xxs: CGFloat = 2
-    public static let xs: CGFloat = 4
-    public static let sm: CGFloat = 6
-    public static let md: CGFloat = 8
-    public static let lg: CGFloat = 12
-    public static let xl: CGFloat = 16
-    public static let xxl: CGFloat = 20
-    public static let xxxl: CGFloat = 24
+    public static let tiny: CGFloat = 2
+    public static let xsmall: CGFloat = 4
+    public static let small: CGFloat = 6
+    public static let medium: CGFloat = 8
+    public static let large: CGFloat = 12
+    public static let xlarge: CGFloat = 16
+    public static let xxlarge: CGFloat = 20
+    public static let xxxlarge: CGFloat = 24
 }
 
 public enum Radius {

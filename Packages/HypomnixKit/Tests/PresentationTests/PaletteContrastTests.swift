@@ -4,14 +4,14 @@ import Testing
 
 private func luminance(_ hex: Int) -> Double {
     func channel(_ value: Int) -> Double {
-        let c = Double(value) / 255
-        return c <= 0.040_45 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        let scaled = Double(value) / 255
+        return scaled <= 0.040_45 ? scaled / 12.92 : pow((scaled + 0.055) / 1.055, 2.4)
     }
     return 0.2126 * channel((hex >> 16) & 0xFF) + 0.7152 * channel((hex >> 8) & 0xFF) + 0.0722 * channel(hex & 0xFF)
 }
 
-private func contrast(_ a: Int, _ b: Int) -> Double {
-    let (x, y) = (luminance(a), luminance(b))
+private func contrast(_ first: Int, _ second: Int) -> Double {
+    let (x, y) = (luminance(first), luminance(second))
     return (max(x, y) + 0.05) / (min(x, y) + 0.05)
 }
 
