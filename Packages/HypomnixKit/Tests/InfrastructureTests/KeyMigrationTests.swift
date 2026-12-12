@@ -9,6 +9,7 @@ private final class FakeKeychainItems: KeychainItems, @unchecked Sendable {
     private var stored: [KeychainBackend: Data] = [:]
     var dataProtectionStatus: OSStatus = errSecSuccess
     var failDataProtectionAdd: OSStatus?
+    var failLoginRead: OSStatus?
 
     subscript(backend: KeychainBackend) -> Data? {
         get { lock.withLock { stored[backend] } }
@@ -19,6 +20,7 @@ private final class FakeKeychainItems: KeychainItems, @unchecked Sendable {
         if backend == .dataProtection, dataProtectionStatus != errSecSuccess {
             throw KeyStoreError.keychain(dataProtectionStatus)
         }
+        if backend == .login, let status = failLoginRead { throw KeyStoreError.keychain(status) }
         return self[backend]
     }
 
@@ -75,6 +77,19 @@ struct KeyMigrationTests {
         #expect(key.withUnsafeBytes { Data($0) } == oldKey)
         #expect(backend == .dataProtection)
         #expect(items[.login] == nil)
+    }
+
+    @Test("If the login keychain cannot be read, no new key is made")
+    func unreadableLoginMakesNoKey() throws {
+        let items = FakeKeychainItems()
+        items[.login] = oldKey
+        items.failLoginRead = errSecInteractionNotAllowed
+
+        #expect(throws: KeyStoreError.keychain(errSecInteractionNotAllowed)) {
+            try KeychainKeyStore(items: items).keyAndBackend()
+        }
+        #expect(items[.dataProtection] == nil)
+        #expect(items[.login] == oldKey)
     }
 
     @Test("Without the data protection entitlement, the login key is used as before")

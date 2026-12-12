@@ -61,7 +61,8 @@ struct KeychainKeyStore: Sendable {
     }
 
     private func dataProtectionKey() throws -> (SymmetricKey, KeychainBackend) {
-        let login = try? items.read(.login)
+        // An unreadable login keychain (locked, access denied) must fail the launch, not hide an old key.
+        let login = try items.read(.login)
         if let existing = try items.read(.dataProtection) {
             if login == existing { items.delete(.login) }
             return try (Self.symmetricKey(existing), .dataProtection)
