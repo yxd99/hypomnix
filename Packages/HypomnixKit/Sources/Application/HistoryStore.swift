@@ -75,7 +75,10 @@ public actor HistoryStore {
     /// A stream that yields the current snapshot immediately, then one per change.
     public func changes() -> AsyncStream<HistorySnapshot> {
         let id = UUID()
-        let (stream, continuation) = AsyncStream.makeStream(of: HistorySnapshot.self, bufferingPolicy: .bufferingNewest(1))
+        let (stream, continuation) = AsyncStream.makeStream(
+            of: HistorySnapshot.self,
+            bufferingPolicy: .bufferingNewest(1)
+        )
         continuation.onTermination = { [weak self] _ in
             Task { await self?.unsubscribe(id) }
         }

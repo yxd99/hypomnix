@@ -118,14 +118,17 @@ struct ClipExtractorTests {
     @Test("Empty or unsupported content is skipped")
     func emptyContent() {
         #expect(ClipExtractor.extract(snapshot([:]), policy: policy) == .skip(.unsupported))
-        #expect(ClipExtractor.extract(snapshot(["com.example.private": Data("x".utf8)]), policy: policy) == .skip(.unsupported))
-        #expect(ClipExtractor.extract(snapshot([PasteboardType.plainText: Data()]), policy: policy) == .skip(.unsupported))
+        #expect(ClipExtractor
+            .extract(snapshot(["com.example.private": Data("x".utf8)]), policy: policy) == .skip(.unsupported))
+        #expect(ClipExtractor
+            .extract(snapshot([PasteboardType.plainText: Data()]), policy: policy) == .skip(.unsupported))
     }
 
     @Test("Preview text is capped")
     func previewCap() throws {
         let long = Data(String(repeating: "a", count: 2000).utf8)
-        let clip = try #require(ClipExtractor.extract(snapshot([PasteboardType.plainText: long]), policy: policy).capturedClip)
+        let clip = try #require(ClipExtractor.extract(snapshot([PasteboardType.plainText: long]), policy: policy)
+            .capturedClip)
         #expect(clip.previewText.count == ClipExtractor.previewLimit)
     }
 }

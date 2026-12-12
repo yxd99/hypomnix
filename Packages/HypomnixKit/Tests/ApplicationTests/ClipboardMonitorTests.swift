@@ -32,7 +32,7 @@ private func text(_ value: String) -> [String: Data] {
 @MainActor
 @Suite("ClipboardMonitor")
 struct ClipboardMonitorTests {
-    fileprivate let pasteboard = FakePasteboard()
+    private let pasteboard = FakePasteboard()
     let store = HistoryStore()
 
     func makeMonitor(policy: CapturePolicy = CapturePolicy()) -> ClipboardMonitor {

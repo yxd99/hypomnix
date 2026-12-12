@@ -4,7 +4,10 @@ import Testing
 @testable import Application
 
 private func clip(_ text: String) throws -> CapturedClip {
-    let snapshot = PasteboardSnapshot(changeCount: 1, items: [PasteboardItemSnapshot([PasteboardType.plainText: Data(text.utf8)])])
+    let snapshot = PasteboardSnapshot(
+        changeCount: 1,
+        items: [PasteboardItemSnapshot([PasteboardType.plainText: Data(text.utf8)])]
+    )
     return try #require(ClipExtractor.extract(snapshot, policy: CapturePolicy()).capturedClip)
 }
 
@@ -31,7 +34,7 @@ struct HistoryStoreTests {
     @Test("Captured content is kept in memory and retrievable by id")
     func captureStoresPayload() async throws {
         let store = try makeStore()
-        let outcome = await store.capture(try clip("hello"))
+        let outcome = try await store.capture(clip("hello"))
         guard case .added = outcome else { Issue.record("expected added, got \(outcome)"); return }
 
         let items = await store.items
@@ -42,10 +45,10 @@ struct HistoryStoreTests {
     @Test("Evicted temporaries release their payload")
     func evictionReleasesPayload() async throws {
         let store = try makeStore(capacity: 1)
-        await store.capture(try clip("first"))
+        try await store.capture(clip("first"))
         let firstID = try #require(await store.items.first?.id)
 
-        await store.capture(try clip("second"))
+        try await store.capture(clip("second"))
 
         #expect(await store.payload(for: firstID) == nil)
         #expect(await store.payloadCount == 1)
@@ -54,9 +57,9 @@ struct HistoryStoreTests {
     @Test("Duplicates do not store a second payload")
     func duplicateKeepsSinglePayload() async throws {
         let store = try makeStore()
-        await store.capture(try clip("same"))
-        await store.capture(try clip("other"))
-        let outcome = await store.capture(try clip("same"))
+        try await store.capture(clip("same"))
+        try await store.capture(clip("other"))
+        let outcome = try await store.capture(clip("same"))
 
         guard case .promotedExisting = outcome else { Issue.record("expected promotion, got \(outcome)"); return }
         #expect(await store.items.count == 2)
@@ -68,11 +71,11 @@ struct HistoryStoreTests {
     @Test("Rejected captures store nothing")
     func rejectedStoresNothing() async throws {
         let store = try makeStore(capacity: 1)
-        await store.capture(try clip("kept"))
+        try await store.capture(clip("kept"))
         let id = try #require(await store.items.first?.id)
         try await store.keep(id, as: AccessionNumber(1))
 
-        let outcome = await store.capture(try clip("new"))
+        let outcome = try await store.capture(clip("new"))
 
         #expect(outcome == .rejected(.noCapacityForTemporary))
         #expect(await store.payloadCount == 1)
@@ -81,9 +84,9 @@ struct HistoryStoreTests {
     @Test("Remove and clear release payloads; kept items survive clearing")
     func removeAndClear() async throws {
         let store = try makeStore()
-        await store.capture(try clip("a"))
-        await store.capture(try clip("b"))
-        await store.capture(try clip("c"))
+        try await store.capture(clip("a"))
+        try await store.capture(clip("b"))
+        try await store.capture(clip("c"))
         let items = await store.items
         try await store.keep(items[0].id, as: AccessionNumber(1))
         try await store.remove(items[1].id)
@@ -97,8 +100,8 @@ struct HistoryStoreTests {
     @Test("Lowering capacity releases evicted payloads")
     func capacityChange() async throws {
         let store = try makeStore(capacity: 5)
-        for text in ["a", "b", "c"] { await store.capture(try clip(text)) }
-        await store.setCapacity(try #require(HistoryCapacity(1)))
+        for text in ["a", "b", "c"] { try await store.capture(clip(text)) }
+        try await store.setCapacity(#require(HistoryCapacity(1)))
         #expect(await store.items.count == 1)
         #expect(await store.payloadCount == 1)
     }
@@ -110,7 +113,7 @@ struct HistoryStoreTests {
         var iterator = stream.makeAsyncIterator()
 
         #expect(await iterator.next()?.items.isEmpty == true)
-        await store.capture(try clip("a"))
+        try await store.capture(clip("a"))
         #expect(await iterator.next()?.items.count == 1)
     }
 }
