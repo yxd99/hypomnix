@@ -1,3 +1,4 @@
+internal import AppKit
 public import Application
 public import SwiftUI
 
@@ -29,6 +30,7 @@ struct HistoryMenuContent: View {
     @FocusState private var listFocused: Bool
     /// Owned here, not per row: when rows shift under a still pointer macOS sends no new hover event.
     @State private var hoveredID: UUID?
+    @State private var thumbnails = RowThumbnailCache()
 
     private let rowHeight: CGFloat = 40
 
@@ -59,11 +61,16 @@ struct HistoryMenuContent: View {
                 .opacity(previewed == nil ? 1 : 0)
                 .accessibilityHidden(previewed != nil)
                 if let (row, clip) = previewed {
-                    PreviewPane(row: row, clip: clip, onClose: { model.previewID = nil })
-                        .transition(
-                            reduceMotion ? .opacity : .scale(scale: 0.96, anchor: .center)
-                                .combined(with: .opacity)
-                        )
+                    PreviewPane(
+                        row: row,
+                        clip: clip,
+                        onCopy: { copy(row.id) },
+                        onClose: { model.previewID = nil }
+                    )
+                    .transition(
+                        reduceMotion ? .opacity : .scale(scale: 0.96, anchor: .center)
+                            .combined(with: .opacity)
+                    )
                 }
             }
             .frame(minHeight: previewed == nil ? nil : 320, alignment: .top)
@@ -162,6 +169,7 @@ struct HistoryMenuContent: View {
                 ForEach(rows.prefix(Metrics.visibleRows)) { row in
                     LabelCardRow(
                         row: row,
+                        thumbnail: thumbnail(row.id),
                         isSelected: row.id == model.selection,
                         isHovered: false,
                         stamped: false,
@@ -186,6 +194,7 @@ struct HistoryMenuContent: View {
                     ForEach(rows) { row in
                         LabelCardRow(
                             row: row,
+                            thumbnail: thumbnail(row.id),
                             isSelected: row.id == model.selection,
                             isHovered: row.id == hoveredID,
                             stamped: row.id == model.justKept,
@@ -248,6 +257,10 @@ struct HistoryMenuContent: View {
     private func listHeight(_ count: Int) -> CGFloat {
         let visible = CGFloat(min(count, Metrics.visibleRows))
         return visible * rowHeight + max(visible - 1, 0) * Space.small + Space.xsmall
+    }
+
+    private func thumbnail(_ id: UUID) -> NSImage? {
+        model.payloads[id].flatMap { thumbnails.thumbnail(for: id, clip: $0) }
     }
 
     private func copy(_ id: UUID) {
