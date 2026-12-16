@@ -8,6 +8,7 @@ struct PreviewPane: View {
     @Environment(\.theme) private var theme
     let row: HistoryRow
     let clip: CapturedClip
+    let onCopy: () -> Void
     let onClose: () -> Void
 
     /// Explicit way back to the list; Esc does the same.
@@ -28,6 +29,26 @@ struct PreviewPane: View {
             .help("Back to the list (Esc)")
             .accessibilityLabel("Back to the list")
             Spacer()
+            if !row.isMissing {
+                Button(action: onCopy) {
+                    HStack(spacing: Space.xsmall) {
+                        Image(systemName: "doc.on.doc").font(.system(size: 11, weight: .semibold))
+                        Text("Copy")
+                        Text("↩")
+                            .padding(.horizontal, Space.xsmall)
+                            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(theme.strong, lineWidth: 1))
+                            .accessibilityHidden(true)
+                    }
+                    .font(Typography.metadata)
+                    .foregroundStyle(theme.textPrimary)
+                    .padding(.vertical, Space.xsmall)
+                    .padding(.horizontal, Space.small)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Copy this item (Return)")
+                .accessibilityLabel("Copy")
+            }
             Text("Esc")
                 .font(Typography.metadata)
                 .foregroundStyle(theme.textSecondary)
@@ -133,14 +154,14 @@ struct PreviewPane: View {
     /// that claims huge dimensions is never expanded in memory.
     nonisolated static let maxPreviewPixels = 50_000_000
 
-    /// Downsampled once to at most 520 px; the original stays untouched for copying.
-    nonisolated static func thumbnail(_ clip: CapturedClip) -> NSImage? {
+    /// Downsampled once to at most `maxPixelSize` px; the original stays untouched for copying.
+    nonisolated static func thumbnail(_ clip: CapturedClip, maxPixelSize: Int = 520) -> NSImage? {
         guard let info = imageInfo(clip), info.width * info.height <= maxPreviewPixels,
               let data = clip.representations.values.first,
               let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 520,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
             kCGImageSourceCreateThumbnailWithTransform: true,
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }

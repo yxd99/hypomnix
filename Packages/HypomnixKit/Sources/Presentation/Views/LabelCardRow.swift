@@ -1,3 +1,4 @@
+internal import AppKit
 public import SwiftUI
 
 /// One history item drawn as a museum label card (design proposal §6, §9).
@@ -6,6 +7,8 @@ struct LabelCardRow: View {
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let row: HistoryRow
+    /// Image items show their picture instead of the generic glyph.
+    var thumbnail: NSImage?
     let isSelected: Bool
     let isHovered: Bool
     let stamped: Bool
@@ -16,10 +19,7 @@ struct LabelCardRow: View {
 
     var body: some View {
         HStack(spacing: Space.medium) {
-            Image(systemName: row.glyph.symbolName)
-                .font(.system(size: 12))
-                .foregroundStyle(theme.textSecondary)
-                .frame(width: 16)
+            leading
             VStack(alignment: .leading, spacing: Space.tiny) {
                 Text(row.title)
                     .font(Typography.preview)
@@ -59,6 +59,26 @@ struct LabelCardRow: View {
         .accessibilityAction(named: "Preview", onPreview)
         .accessibilityAction(named: row.isKept ? "Release" : "Keep", onToggleKeep)
         .accessibilityAction(named: "Delete", onDelete)
+    }
+
+    @ViewBuilder private var leading: some View {
+        if let thumbnail {
+            Image(nsImage: thumbnail)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 28, height: 28)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                        .strokeBorder(theme.hairline, lineWidth: 1)
+                )
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: row.glyph.symbolName)
+                .font(.system(size: 12))
+                .foregroundStyle(theme.textSecondary)
+                .frame(width: 16)
+        }
     }
 
     private var shape: RoundedRectangle {

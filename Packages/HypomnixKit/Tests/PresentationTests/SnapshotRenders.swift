@@ -14,6 +14,23 @@ private final class NoActions: HistoryActions {
     func delete(_: UUID) async throws {}
 }
 
+/// A small two-tone PNG, so the image row shows a recognizable thumbnail.
+private func image() throws -> (ClipItem, CapturedClip) {
+    let context = try #require(CGContext(
+        data: nil, width: 120, height: 80, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ))
+    context.setFillColor(CGColor(red: 0.85, green: 0.62, blue: 0.35, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+    context.setFillColor(CGColor(red: 0.16, green: 0.30, blue: 0.45, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: 120, height: 34))
+    let cgImage = try #require(context.makeImage())
+    let png = try #require(NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:]))
+    let snapshot = PasteboardSnapshot(changeCount: 1, items: [PasteboardItemSnapshot([PasteboardType.png: png])])
+    let clip = try #require(ClipExtractor.extract(snapshot, policy: CapturePolicy()).capturedClip)
+    return (ClipItem(kind: clip.kind, contentHash: clip.contentHash, capturedAt: .now, retention: .temporary), clip)
+}
+
 /// Synthetic demo content from design proposal §7.1.
 @MainActor
 private func demoModel(empty: Bool = false, full: Bool = false) throws -> HistoryViewModel {
@@ -45,6 +62,7 @@ private func demoModel(empty: Bool = false, full: Bool = false) throws -> Histor
     }
     var entries = try [
         text("Meeting moved to 4:30, room 3B"),
+        image(),
         text("Wi-Fi guest code: atlas-river-77", kept: 12),
         text("https://apple.com/macos"),
         file("/Users/demo/Documents/Finance/Budget-2027.xlsx", kept: 9),
